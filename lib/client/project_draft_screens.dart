@@ -2,10 +2,16 @@ import 'package:flutter/material.dart';
 
 import '../panel/dashboard_views.dart';
 import 'project_draft_store.dart';
+import 'demo_applications.dart';
 
 class ProjectDraftList extends StatelessWidget {
-  const ProjectDraftList({super.key, required this.store});
+  const ProjectDraftList({
+    super.key,
+    required this.store,
+    this.showDemo = false,
+  });
   final ProjectDraftStore store;
+  final bool showDemo;
 
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
@@ -42,6 +48,38 @@ class ProjectDraftList extends StatelessWidget {
             label: const Text('Crear proyecto'),
           ),
           const SizedBox(height: 24),
+          if (showDemo) ...[
+            Card(
+              color: const Color(0xFFE8EFF9),
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Recorrido de postulaciones',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                        color: panelNavy,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    const Text(
+                      'Explora candidatos, revisa su perfil y confirma una selección con datos de ejemplo. Esta demostración es independiente de tus borradores.',
+                    ),
+                    const SizedBox(height: 12),
+                    OutlinedButton.icon(
+                      onPressed: () => openDemoApplications(context),
+                      icon: const Icon(Icons.groups_outlined),
+                      label: const Text('Probar postulaciones (demo)'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 20),
+          ],
           if (store.drafts.isEmpty) ...[
             const SizedBox(height: 32),
             const Icon(
@@ -81,7 +119,7 @@ class ProjectDraftList extends StatelessWidget {
                   style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
                 subtitle: Text(
-                  '${draft.category}\n${draft.location}\nBorrador local',
+                  '${draft.category}\n${draft.location}\n${draft.statusLabel}',
                 ),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => Navigator.of(context).push(
@@ -109,7 +147,7 @@ class _LocalNotice extends StatelessWidget {
       borderRadius: BorderRadius.circular(12),
     ),
     child: const Text(
-      'Borradores guardados solo en este celular. Aún no se publican ni se envían a profesionales.',
+      'Guardado solo en este dispositivo. Aún no se publica ni se envía a profesionales.',
       style: TextStyle(color: panelNavy, height: 1.4),
     ),
   );
@@ -147,6 +185,7 @@ class ProjectDraftDetail extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 20),
+                  _DetailField(label: 'Estado', value: draft.statusLabel),
                   _DetailField(label: 'Rubro técnico', value: draft.category),
                   _DetailField(label: 'Ubicación', value: draft.location),
                   _DetailField(
@@ -160,6 +199,36 @@ class ProjectDraftDetail extends StatelessWidget {
                         : 'S/ ${draft.budget!.toStringAsFixed(2)}',
                   ),
                   const SizedBox(height: 12),
+                  if (!draft.isReady) ...[
+                    FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: panelNavy,
+                        minimumSize: const Size.fromHeight(50),
+                      ),
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) =>
+                              ProjectReviewScreen(store: store, draft: draft),
+                        ),
+                      ),
+                      icon: const Icon(Icons.fact_check_outlined),
+                      label: const Text('Revisar para publicar'),
+                    ),
+                    const SizedBox(height: 12),
+                  ] else ...[
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFE2F4EC),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Text(
+                        'Datos revisados. La publicación y el envío a proveedores se habilitarán cuando esté configurada la conexión.',
+                        style: TextStyle(color: panelNavy, height: 1.5),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
                   OutlinedButton.icon(
                     onPressed: () => Navigator.of(context).push(
                       MaterialPageRoute<void>(
@@ -175,6 +244,144 @@ class ProjectDraftDetail extends StatelessWidget {
       );
     },
   );
+}
+
+class ProjectReviewScreen extends StatefulWidget {
+  const ProjectReviewScreen({
+    super.key,
+    required this.store,
+    required this.draft,
+  });
+  final ProjectDraftStore store;
+  final ProjectDraft draft;
+  @override
+  State<ProjectReviewScreen> createState() => _ProjectReviewScreenState();
+}
+
+class _ProjectReviewScreenState extends State<ProjectReviewScreen> {
+  bool _accepted = false;
+  bool _saving = false;
+  String? _error;
+
+  Future<void> _confirm() async {
+    if (!_accepted || _saving) return;
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      await widget.store.markReady(
+        widget.draft.id,
+        expectedUpdatedAt: widget.draft.updatedAt,
+      );
+      if (!mounted) return;
+      Navigator.of(context).pop();
+    } on StateError catch (error) {
+      if (mounted) setState(() => _error = error.message);
+    } catch (_) {
+      if (mounted) {
+        setState(
+          () => _error = 'No se pudo guardar la revisión. El proyecto conserva su estado anterior.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final draft = widget.draft;
+    return PopScope(
+      canPop: !_saving,
+      child: Scaffold(
+        backgroundColor: panelBackground,
+        appBar: AppBar(
+          title: const Text('Revisar proyecto'),
+          backgroundColor: panelNavy,
+          foregroundColor: Colors.white,
+        ),
+        body: ListView(
+          padding: const EdgeInsets.all(24),
+          children: [
+            const Text(
+              'Verifica la información',
+              style: TextStyle(
+                fontSize: 25,
+                fontWeight: FontWeight.bold,
+                color: panelNavy,
+              ),
+            ),
+            const SizedBox(height: 10),
+            const Text(
+              'Revisa estos datos antes de dejar el proyecto listo para su publicación.',
+              style: TextStyle(height: 1.5),
+            ),
+            const SizedBox(height: 24),
+            _DetailField(label: 'Título', value: draft.title),
+            _DetailField(label: 'Rubro técnico', value: draft.category),
+            _DetailField(
+              label: 'Descripción del trabajo',
+              value: draft.description,
+            ),
+            _DetailField(label: 'Ubicación', value: draft.location),
+            _DetailField(
+              label: 'Presupuesto referencial',
+              value: draft.budget == null
+                  ? 'Por definir'
+                  : 'S/ ${draft.budget!.toStringAsFixed(2)}',
+            ),
+            const _LocalNotice(),
+            const SizedBox(height: 12),
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              value: _accepted,
+              onChanged: _saving
+                  ? null
+                  : (value) => setState(() => _accepted = value ?? false),
+              controlAffinity: ListTileControlAffinity.leading,
+              title: const Text('Confirmo que revisé los datos del proyecto.'),
+            ),
+            if (_error != null)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Text(
+                  _error!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              ),
+            const SizedBox(height: 12),
+            FilledButton.icon(
+              style: FilledButton.styleFrom(
+                backgroundColor: panelNavy,
+                minimumSize: const Size.fromHeight(52),
+              ),
+              onPressed: _accepted && !_saving ? _confirm : null,
+              icon: _saving
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.check_circle_outline),
+              label: Text(_saving ? 'Guardando…' : 'Confirmar revisión'),
+            ),
+            const SizedBox(height: 10),
+            OutlinedButton(
+              onPressed: _saving ? null : () => Navigator.of(context).pop(),
+              child: const Text('Volver al proyecto'),
+            ),
+            const SizedBox(height: 16),
+            const Text(
+              'Se marcará como “Listo para publicar” en este dispositivo. Este paso todavía no envía el proyecto a proveedores.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Color(0xFF65758D), height: 1.5),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _DetailField extends StatelessWidget {
@@ -283,6 +490,13 @@ class _ProjectDraftFormState extends State<ProjectDraftForm> {
           padding: const EdgeInsets.all(20),
           children: [
             const _LocalNotice(),
+            if (widget.draft?.isReady ?? false) ...[
+              const SizedBox(height: 12),
+              const Text(
+                'Al guardar cambios, el proyecto volverá a Borrador y necesitarás revisar sus datos otra vez.',
+                style: TextStyle(color: panelNavy, height: 1.5),
+              ),
+            ],
             const SizedBox(height: 24),
             TextFormField(
               key: const Key('project_title'),

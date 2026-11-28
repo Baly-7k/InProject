@@ -54,6 +54,7 @@ class _ClientPreviewHomeState extends State<_ClientPreviewHome> {
             index: _index,
             userName: 'Sergio',
             accountId: '__preview_cliente__',
+            showDemo: true,
             onNavigate: (index) => setState(() => _index = index),
           ),
         ),

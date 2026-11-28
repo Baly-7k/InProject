@@ -15,6 +15,7 @@ class ProjectDraft {
     required this.createdAt,
     required this.updatedAt,
     this.budget,
+    this.readyAt,
   });
   final String id;
   final String title;
@@ -24,6 +25,9 @@ class ProjectDraft {
   final double? budget;
   final DateTime createdAt;
   final DateTime updatedAt;
+  final DateTime? readyAt;
+  bool get isReady => readyAt != null;
+  String get statusLabel => isReady ? 'Listo para publicar' : 'Borrador local';
 
   Map<String, Object?> toJson() => {
     'id': id,
@@ -34,6 +38,7 @@ class ProjectDraft {
     'budget': budget,
     'createdAt': createdAt.toIso8601String(),
     'updatedAt': updatedAt.toIso8601String(),
+    'readyAt': readyAt?.toIso8601String(),
   };
 
   factory ProjectDraft.fromJson(Map<String, dynamic> json) {
@@ -46,6 +51,9 @@ class ProjectDraft {
       budget: (json['budget'] as num?)?.toDouble(),
       createdAt: DateTime.parse(json['createdAt'] as String),
       updatedAt: DateTime.parse(json['updatedAt'] as String),
+      readyAt: json['readyAt'] == null
+          ? null
+          : DateTime.parse(json['readyAt'] as String),
     );
     if (draft.id.isEmpty ||
         validateTitle(draft.title) != null ||
@@ -154,7 +162,7 @@ class ProjectDraftStore extends ChangeNotifier {
     if (id != null && index < 0) {
       throw StateError('El borrador ya no está disponible.');
     }
-    final now = DateTime.now().toUtc();
+    final now = _nextUpdate(index < 0 ? null : _drafts[index].updatedAt);
     var nextId = id ?? now.microsecondsSinceEpoch.toString();
     while (id == null && _drafts.any((draft) => draft.id == nextId)) {
       nextId = '${nextId}1';
@@ -177,6 +185,48 @@ class ProjectDraftStore extends ChangeNotifier {
     } else {
       next[index] = draft;
     }
+    await _persist(next);
+    return draft;
+  }
+
+  Future<void> markReady(
+    String id, {
+    required DateTime expectedUpdatedAt,
+  }) async {
+    if (_saving) throw StateError('Ya se está guardando un cambio.');
+    final index = _drafts.indexWhere((draft) => draft.id == id);
+    if (index < 0) throw StateError('El proyecto ya no está disponible.');
+    final draft = _drafts[index];
+    if (draft.updatedAt != expectedUpdatedAt) {
+      throw StateError('El proyecto cambió. Revisa los datos otra vez.');
+    }
+    if (draft.isReady) {
+      throw StateError('El proyecto ya está listo para publicar.');
+    }
+    final now = _nextUpdate(draft.updatedAt);
+    final next = [..._drafts];
+    next[index] = ProjectDraft(
+      id: draft.id,
+      title: draft.title,
+      category: draft.category,
+      description: draft.description,
+      location: draft.location,
+      budget: draft.budget,
+      createdAt: draft.createdAt,
+      updatedAt: now,
+      readyAt: now,
+    );
+    await _persist(next);
+  }
+
+  DateTime _nextUpdate(DateTime? previous) {
+    final now = DateTime.now().toUtc();
+    return previous != null && !now.isAfter(previous)
+        ? previous.add(const Duration(microseconds: 1))
+        : now;
+  }
+
+  Future<void> _persist(List<ProjectDraft> next) async {
     _saving = true;
     try {
       if (!await _prefs.setString(
@@ -187,7 +237,6 @@ class ProjectDraftStore extends ChangeNotifier {
       }
       _drafts = next;
       notifyListeners();
-      return draft;
     } finally {
       _saving = false;
     }

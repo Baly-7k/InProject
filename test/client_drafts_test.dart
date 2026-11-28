@@ -34,6 +34,61 @@ void main() {
     reopened.dispose();
   });
 
+  test('La revisión se conserva y editar obliga a revisar otra vez', () async {
+    final store = await ProjectDraftStore.open('cliente-1');
+    final draft = await save(store);
+    await store.markReady(draft.id, expectedUpdatedAt: draft.updatedAt);
+    expect(store.drafts.single.isReady, isTrue);
+    final reopened = await ProjectDraftStore.open('cliente-1');
+    expect(reopened.drafts.single.statusLabel, 'Listo para publicar');
+    await save(reopened, id: draft.id, title: 'Proyecto con cambios');
+    expect(reopened.drafts.single.isReady, isFalse);
+    final afterEdit = await ProjectDraftStore.open('cliente-1');
+    expect(afterEdit.drafts.single.isReady, isFalse);
+    store.dispose();
+    reopened.dispose();
+    afterEdit.dispose();
+  });
+
+  test(
+    'Una revisión antigua o un proyecto inexistente no pueden confirmarse',
+    () async {
+      final store = await ProjectDraftStore.open('cliente-1');
+      final draft = await save(store);
+      await save(store, id: draft.id, title: 'Datos actualizados');
+      await expectLater(
+        store.markReady(draft.id, expectedUpdatedAt: draft.updatedAt),
+        throwsStateError,
+      );
+      await expectLater(
+        store.markReady('inexistente', expectedUpdatedAt: draft.updatedAt),
+        throwsStateError,
+      );
+      expect(store.drafts.single.isReady, isFalse);
+      store.dispose();
+    },
+  );
+
+  test(
+    'Los borradores de la primera versión se cargan sin perder información',
+    () async {
+      final original = await ProjectDraftStore.open('cliente-1');
+      final draft = await save(original);
+      final legacy = draft.toJson()..remove('readyAt');
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        'inproject.client.drafts.v1.cliente-1',
+        jsonEncode([legacy]),
+      );
+      final reopened = await ProjectDraftStore.open('cliente-1');
+      expect(reopened.drafts.single.id, draft.id);
+      expect(reopened.drafts.single.title, draft.title);
+      expect(reopened.drafts.single.isReady, isFalse);
+      original.dispose();
+      reopened.dispose();
+    },
+  );
+
   test('Cada cuenta y la vista previa tienen borradores separados', () async {
     final first = await ProjectDraftStore.open('cliente-1');
     await save(first);

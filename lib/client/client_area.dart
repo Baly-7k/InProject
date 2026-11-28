@@ -11,11 +11,13 @@ class ClientArea extends StatefulWidget {
     required this.userName,
     required this.accountId,
     required this.onNavigate,
+    this.showDemo = false,
   });
   final int index;
   final String userName;
   final String accountId;
   final ValueChanged<int> onNavigate;
+  final bool showDemo;
   @override
   State<ClientArea> createState() => _ClientAreaState();
 }
@@ -97,6 +99,6 @@ class _ClientAreaState extends State<ClientArea> {
       );
     }
     if (_store == null) return const Center(child: CircularProgressIndicator());
-    return ProjectDraftList(store: _store!);
+    return ProjectDraftList(store: _store!, showDemo: widget.showDemo);
   }
 }
