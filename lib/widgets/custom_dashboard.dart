@@ -5,6 +5,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import '../main.dart'; // Importamos main para acceder a WelcomeScreen
 import '../profile.dart';
+import '../client/client_area.dart';
 
 class CustomDashboard extends StatefulWidget {
   final String initialRole;
@@ -176,6 +177,11 @@ class _CustomDashboardState extends State<CustomDashboard> {
   }
 
   Widget _buildBody(Map<String, dynamic> currentData) {
+    if (_currentRole == 'cliente') {
+      final uid = FirebaseAuth.instance.currentUser?.uid;
+      if (uid == null) return const Center(child: Text('Inicia sesión para ver tus proyectos.'));
+      return ClientArea(index: _selectedIndex, userName: currentData['nombre']?.toString() ?? 'Usuario', accountId: uid, onNavigate: (index) => setState(() => _selectedIndex = index));
+    }
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16.0),
       child: Center(

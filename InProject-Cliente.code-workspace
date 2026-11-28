@@ -1,0 +1,8 @@
+{
+  "folders": [{"name": "INPROYECT · Módulo cliente", "path": "."}],
+  "settings": {
+    "dart.flutterSdkPath": "C:/Users/Asus/Documents/Codex/tools/flutter",
+    "files.exclude": {"app": true},
+    "dart.analysisExcludedFolders": ["app", "build"]
+  }
+}
