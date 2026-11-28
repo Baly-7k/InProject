@@ -5,6 +5,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import '../main.dart'; // Importamos main para acceder a WelcomeScreen
 import '../profile.dart';
+import '../provider/dashboard.dart';
 
 class CustomDashboard extends StatefulWidget {
   final String initialRole;
@@ -49,7 +50,31 @@ class _CustomDashboardState extends State<CustomDashboard> {
   void _changeRole(String newRole) {
     setState(() {
       _currentRole = newRole;
+      _selectedIndex = 0;
     });
+  }
+
+  Future<void> _activateProviderRole() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+    try {
+      await FirebaseFirestore.instance.collection('users').doc(user.uid).set(
+        <String, dynamic>{
+          'roles': FieldValue.arrayUnion(<String>['proveedor']),
+        },
+        SetOptions(merge: true),
+      );
+      if (!mounted) return;
+      _changeRole('proveedor');
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('¡Modo Proveedor activado!')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('No se pudo activar Modo Proveedor: $e')),
+      );
+    }
   }
 
   @override
@@ -98,16 +123,26 @@ class _CustomDashboardState extends State<CustomDashboard> {
                 icon: const Icon(Icons.more_vert, color: Colors.white),
                 onSelected: (value) {
                   if (value == 'logout') _logout();
+                  if (value == 'activate_provider') _activateProviderRole();
                   if (value.startsWith('rol_')) _changeRole(value.replaceFirst('rol_', ''));
                 },
                 itemBuilder: (BuildContext context) {
                   List<PopupMenuEntry<String>> menuItems = [];
+                  final hasProviderRole = currentRoles.map((r) => r.toString()).contains('proveedor');
                   
                   for (String role in currentRoles) {
                     if (role != _currentRole) {
                       String rolCapitalizado = role[0].toUpperCase() + role.substring(1);
                       menuItems.add(PopupMenuItem(value: 'rol_$role', child: Text('Cambiar a $rolCapitalizado')));
                     }
+                  }
+                  if (!hasProviderRole) {
+                    menuItems.add(
+                      const PopupMenuItem(
+                        value: 'activate_provider',
+                        child: Text('Activar Modo Proveedor', style: TextStyle(fontWeight: FontWeight.w600)),
+                      ),
+                    );
                   }
                   if (menuItems.isNotEmpty) menuItems.add(const PopupMenuDivider());
                   
@@ -159,6 +194,7 @@ class _CustomDashboardState extends State<CustomDashboard> {
           ),
           body: _buildBody(currentData),
           bottomNavigationBar: BottomNavigationBar(
+            type: BottomNavigationBarType.fixed,
             currentIndex: _selectedIndex,
             onTap: (index) => setState(() => _selectedIndex = index),
             selectedItemColor: const Color(0xFFF5A623),
@@ -176,6 +212,17 @@ class _CustomDashboardState extends State<CustomDashboard> {
   }
 
   Widget _buildBody(Map<String, dynamic> currentData) {
+    if (_currentRole == 'proveedor') {
+      final roles = currentData['roles'] as List<dynamic>? ?? widget.userRoles;
+      return ProviderModuleView(
+        selectedIndex: _selectedIndex,
+        userData: currentData,
+        userRoles: roles,
+        onNavigateTab: (index) => setState(() => _selectedIndex = index),
+        onSwitchRole: _changeRole,
+      );
+    }
+
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16.0),
       child: Center(
