@@ -1,3 +1,4 @@
+import 'design/brand.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'package:material_ui/material_ui.dart';
@@ -598,7 +599,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       padding: const EdgeInsets.all(24.0),
       child: Column(
         children: [
-          const Icon(Icons.security, size: 80, color: Color(0xFFF5A623)),
+          const Icon(Icons.security, size: 80, color: InProjectColors.orange),
           const SizedBox(height: 20),
           const Text('Paso 1: Crea tu cuenta', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold), textAlign: TextAlign.center),
           const SizedBox(height: 30),
@@ -631,7 +632,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
           const SizedBox(height: 16),
           ElevatedButton(
             onPressed: _isAuthenticating ? null : _sendCode,
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF0D1B2A), minimumSize: const Size(double.infinity, 55)),
+            style: ElevatedButton.styleFrom(backgroundColor: InProjectColors.navy, minimumSize: const Size(double.infinity, 55)),
             child: _isAuthenticating ? const CircularProgressIndicator(color: Colors.white) : const Text('Enviar código SMS', style: TextStyle(color: Colors.white)),
           ),
         ],
@@ -678,7 +679,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
           const SizedBox(height: 10),
           ElevatedButton(
             onPressed: _isAuthenticating ? null : _vincularTelefono,
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF0D1B2A), minimumSize: const Size(double.infinity, 55)),
+            style: ElevatedButton.styleFrom(backgroundColor: InProjectColors.navy, minimumSize: const Size(double.infinity, 55)),
             child: _isAuthenticating ? const CircularProgressIndicator(color: Colors.white) : const Text('Vincular Número de Teléfono', style: TextStyle(color: Colors.white)),
           ),
         ],
@@ -937,7 +938,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
           if (_currentPage > 1) TextButton(onPressed: () => _pageController.previousPage(duration: const Duration(milliseconds: 300), curve: Curves.ease), child: const Text('Atrás')) else const SizedBox(width: 60),
           Text('$_currentPage de 6'),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF0D1B2A)),
+            style: ElevatedButton.styleFrom(backgroundColor: InProjectColors.navy),
             onPressed: _isSaving ? null : () {
               if (_currentPage < 6) {
                 _pageController.nextPage(duration: const Duration(milliseconds: 300), curve: Curves.ease);

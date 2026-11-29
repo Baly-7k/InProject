@@ -1,3 +1,4 @@
+import '../design/brand.dart';
 import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -75,7 +76,8 @@ class _CustomDashboardState extends State<CustomDashboard> {
 
         return Scaffold(
           appBar: AppBar(
-            backgroundColor: const Color(0xFFF5A623),
+            backgroundColor: InProjectColors.navy,
+            foregroundColor: Colors.white,
             title: Row(
               children: [
                 CircleAvatar(
@@ -130,7 +132,7 @@ class _CustomDashboardState extends State<CustomDashboard> {
                     backgroundColor: Colors.white,
                     child: profileImage == null ? const Icon(Icons.person, size: 40, color: Colors.grey) : null,
                   ),
-                  decoration: const BoxDecoration(color: Color(0xFFF5A623)),
+                  decoration: const BoxDecoration(color: InProjectColors.navy),
                 ),
                 ListTile(
                   leading: const Icon(Icons.dashboard),
@@ -160,9 +162,10 @@ class _CustomDashboardState extends State<CustomDashboard> {
           ),
           body: _buildBody(currentData),
           bottomNavigationBar: BottomNavigationBar(
+            type: BottomNavigationBarType.fixed,
             currentIndex: _selectedIndex,
             onTap: (index) => setState(() => _selectedIndex = index),
-            selectedItemColor: const Color(0xFFF5A623),
+            selectedItemColor: InProjectColors.navy,
             unselectedItemColor: Colors.grey,
             items: const [
               BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Inicio'),

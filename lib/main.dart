@@ -1,3 +1,7 @@
+import 'design/brand.dart';
+import 'design/legacy_theme.dart';
+import 'design/theme.dart';
+import 'package:flutter/material.dart' as standard;
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localizations/flutter_localizations.dart' hide GlobalMaterialLocalizations, GlobalCupertinoLocalizations;
@@ -30,11 +34,8 @@ class MyApp extends StatelessWidget {
       ],
       supportedLocales: const [Locale('es', 'PE'), Locale('en', 'US')],
       locale: const Locale('es', 'PE'),
-      theme: ThemeData(
-        primaryColor: const Color(0xFFF5A623),
-        scaffoldBackgroundColor: Colors.white,
-        appBarTheme: const AppBarTheme(backgroundColor: Color(0xFFF5A623), foregroundColor: Colors.white),
-      ),
+      theme: InProjectLegacyTheme.light,
+      builder: (context, child) => standard.Theme(data: InProjectTheme.light, child: child ?? const SizedBox.shrink()),
       home: const AuthGate(),
     );
   }
@@ -96,22 +97,22 @@ class WelcomeScreen extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const Spacer(),
-              const Icon(Icons.handyman, size: 120, color: Color(0xFFF5A623)),
+              const Icon(Icons.handyman, size: 120, color: InProjectColors.orange),
               const SizedBox(height: 30),
-              const Text('Bienvenido a InProject', textAlign: TextAlign.center, style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: Color(0xFF0D1B2A))),
+              const Text('Bienvenido a InProject', textAlign: TextAlign.center, style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: InProjectColors.navy)),
               const SizedBox(height: 10),
               const Text('Encuentra o ofrece servicios técnicos de confianza.', textAlign: TextAlign.center, style: TextStyle(fontSize: 16, color: Colors.grey)),
               const Spacer(),
               ElevatedButton(
-                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF0D1B2A), padding: const EdgeInsets.symmetric(vertical: 18), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+                style: ElevatedButton.styleFrom(backgroundColor: InProjectColors.navy, padding: const EdgeInsets.symmetric(vertical: 18), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
                 onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LoginScreen())),
                 child: const Text('Iniciar Sesión', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
               ),
               const SizedBox(height: 16),
               OutlinedButton(
-                style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 18), side: const BorderSide(color: Color(0xFF0D1B2A), width: 2), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+                style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 18), side: const BorderSide(color: InProjectColors.navy, width: 2), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
                 onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RegisterScreen())),
-                child: const Text('Comenzar Ahora', style: TextStyle(color: Color(0xFF0D1B2A), fontSize: 18, fontWeight: FontWeight.bold)),
+                child: const Text('Comenzar Ahora', style: TextStyle(color: InProjectColors.navy, fontSize: 18, fontWeight: FontWeight.bold)),
               ),
               const Spacer(),
             ],

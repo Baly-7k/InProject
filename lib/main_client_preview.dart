@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'client/client_area.dart';
 import 'panel/dashboard_views.dart';
+import 'design/theme.dart';
 
 void main() => runApp(const ClientPreview());
 
@@ -11,10 +12,7 @@ class ClientPreview extends StatelessWidget {
   Widget build(BuildContext context) => MaterialApp(
     title: 'InProject · Cliente',
     debugShowCheckedModeBanner: false,
-    theme: ThemeData(
-      colorScheme: ColorScheme.fromSeed(seedColor: panelNavy),
-      useMaterial3: true,
-    ),
+    theme: InProjectTheme.light,
     home: const _ClientPreviewHome(),
   );
 }

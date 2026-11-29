@@ -1,3 +1,4 @@
+import 'design/brand.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'package:material_ui/material_ui.dart';
@@ -481,7 +482,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   onPressed: _vincularTelefono,
                   icon: const Icon(Icons.phone),
                   label: const Text('Vincular Número de Teléfono'),
-                  style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF0D1B2A), foregroundColor: Colors.white, minimumSize: const Size(double.infinity, 55)),
+                  style: ElevatedButton.styleFrom(backgroundColor: InProjectColors.navy, foregroundColor: Colors.white, minimumSize: const Size(double.infinity, 55)),
                 ),
               ],
             ],
@@ -523,7 +524,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             const SizedBox(height: 30),
             ElevatedButton(
               onPressed: _isSaving ? null : _saveProfile,
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF0D1B2A), minimumSize: const Size(double.infinity, 55)),
+              style: ElevatedButton.styleFrom(backgroundColor: InProjectColors.navy, minimumSize: const Size(double.infinity, 55)),
               child: _isSaving ? const CircularProgressIndicator(color: Colors.white) : const Text('Guardar Cambios de Perfil', style: TextStyle(color: Colors.white)),
             ),
           ],

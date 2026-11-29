@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 
-const panelNavy = Color(0xFF12305B);
-const panelOrange = Color(0xFFFFA500);
-const panelBackground = Color(0xFFF7F9FC);
+import '../design/brand.dart';
+
+const panelNavy = InProjectColors.navy;
+const panelOrange = InProjectColors.orange;
+const panelBackground = InProjectColors.background;
 
 const technicalCategories = <({String title, String detail, IconData icon})>[
   (
