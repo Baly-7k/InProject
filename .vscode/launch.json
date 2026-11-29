@@ -1,7 +1,7 @@
 {
   "version": "0.2.0",
   "configurations": [
-    {"name": "InProject · Catálogo de diseño", "request": "launch", "type": "dart", "program": "lib/main_design.dart"},
+    {"name": "InProject · Guía visual", "request": "launch", "type": "dart", "program": "lib/main_design.dart"},
     {"name": "InProject · Cliente (vista previa)", "request": "launch", "type": "dart", "program": "lib/main_client_preview.dart"},
     {"name": "InProject · Firebase (configuración del equipo)", "request": "launch", "type": "dart", "program": "lib/main.dart"}
   ]

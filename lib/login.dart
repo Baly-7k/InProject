@@ -1,4 +1,3 @@
-import 'design/brand.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -275,7 +274,7 @@ class _LoginScreenState extends State<LoginScreen> {
             const SizedBox(height: 16),
             ElevatedButton(
               onPressed: _isLoading ? null : _sendCode,
-              style: ElevatedButton.styleFrom(backgroundColor: InProjectColors.navy, minimumSize: const Size(double.infinity, 55)),
+              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF0D1B2A), minimumSize: const Size(double.infinity, 55)),
               child: _isLoading ? const CircularProgressIndicator(color: Colors.white) : const Text('Enviar código', style: TextStyle(color: Colors.white)),
             ),
             const SizedBox(height: 20),
