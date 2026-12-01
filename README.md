@@ -1,17 +1,27 @@
-# app
+# INPROYECT
 
-A new Flutter project.
+Aplicación Flutter para conectar clientes con profesionales técnicos.
 
-## Getting Started
+La aplicación activa está en la raíz. `app/` conserva una versión anterior.
 
-This project is a starting point for a Flutter application.
+## Ejecutar
 
-A few resources to get you started if this is your first Flutter project:
+```sh
+flutter pub get
+flutter run -t lib/main.dart
+```
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+Para probar el módulo de cliente sin Firebase:
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+```sh
+flutter run -t lib/main_client_preview.dart
+```
+
+## Comprobaciones
+
+```sh
+flutter analyze --no-pub lib test
+flutter test --no-pub test/client_drafts_test.dart test/widget_test.dart test/client_applications_test.dart
+```
+
+La vista previa guarda borradores localmente y usa propuestas de ejemplo. No realiza contrataciones ni pagos. La conexión Firebase de esos recorridos sigue pendiente.
