@@ -5,6 +5,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'firebase_options.dart';
+import 'design/theme.dart';
 import 'login.dart';
 import 'register.dart';
 import 'widgets/custom_dashboard.dart';
@@ -30,11 +31,7 @@ class MyApp extends StatelessWidget {
       ],
       supportedLocales: const [Locale('es', 'PE'), Locale('en', 'US')],
       locale: const Locale('es', 'PE'),
-      theme: ThemeData(
-        primaryColor: const Color(0xFFF5A623),
-        scaffoldBackgroundColor: Colors.white,
-        appBarTheme: const AppBarTheme(backgroundColor: Color(0xFFF5A623), foregroundColor: Colors.white),
-      ),
+      theme: InProjectTheme.light,
       home: const AuthGate(),
     );
   }

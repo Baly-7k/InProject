@@ -3,9 +3,10 @@ import 'dart:io';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:image_picker/image_picker.dart';
 
+import '../design/brand.dart';
 import 'provider_catalog.dart';
 
 /// Pantalla de acreditación de oficio, documentos y cobertura geográfica del proveedor.
@@ -217,14 +218,15 @@ class _ProviderAccreditationScreenState
         providerCategoriesCatalog[_selectedCategory] ?? <String>[];
 
     return Scaffold(
-      backgroundColor: providerBackground,
+      backgroundColor: InProjectColors.background,
       appBar: AppBar(
         title: const Text('Acreditación de Proveedor'),
-        backgroundColor: providerNavy,
+        backgroundColor: InProjectColors.navy,
         foregroundColor: Colors.white,
+        elevation: 0,
       ),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(20),
         children: <Widget>[
           _SectionBox(
             title: '1. Categoría y profesiones (máx. 5)',
@@ -236,9 +238,18 @@ class _ProviderAccreditationScreenState
                 DropdownButtonFormField<String>(
                   initialValue: _selectedCategory,
                   isExpanded: true,
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     labelText: 'Categoría técnica',
-                    border: OutlineInputBorder(),
+                    filled: true,
+                    fillColor: Colors.white,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide:
+                          const BorderSide(color: InProjectColors.border),
+                    ),
                   ),
                   items: providerCategoriesCatalog.keys
                       .map(
@@ -262,8 +273,9 @@ class _ProviderAccreditationScreenState
                     return FilterChip(
                       label: Text(prof),
                       selected: selected,
-                      selectedColor: providerOrange.withValues(alpha: 0.25),
-                      checkmarkColor: providerNavy,
+                      selectedColor:
+                          InProjectColors.orange.withValues(alpha: 0.25),
+                      checkmarkColor: InProjectColors.navy,
                       onSelected: (val) => _toggleProfession(prof, val),
                     );
                   }).toList(),
@@ -274,14 +286,14 @@ class _ProviderAccreditationScreenState
                   '${_selectedProfessions.isEmpty ? "Ninguna" : _selectedProfessions.join(", ")}',
                   style: const TextStyle(
                     fontSize: 13,
-                    color: providerMutedText,
+                    color: InProjectColors.muted,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: InProjectSpacing.medium),
           _SectionBox(
             title: '2. Cobertura geográfica',
             subtitle:
@@ -291,8 +303,11 @@ class _ProviderAccreditationScreenState
               children: <Widget>[
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Todo el Perú (24 departamentos)'),
-                  activeThumbColor: providerOrange,
+                  title: const Text(
+                    'Todo el Perú (24 departamentos)',
+                    style: TextStyle(color: InProjectColors.navy),
+                  ),
+                  activeThumbColor: InProjectColors.orange,
                   value: _allPeru,
                   onChanged: (val) => setState(() => _allPeru = val),
                 ),
@@ -306,7 +321,8 @@ class _ProviderAccreditationScreenState
                       return FilterChip(
                         label: Text(dept, style: const TextStyle(fontSize: 12)),
                         selected: selected,
-                        selectedColor: providerNavy.withValues(alpha: 0.14),
+                        selectedColor:
+                            InProjectColors.navy.withValues(alpha: 0.14),
                         onSelected: (val) => _toggleDepartment(dept, val),
                       );
                     }).toList(),
@@ -315,16 +331,25 @@ class _ProviderAccreditationScreenState
                 const SizedBox(height: 12),
                 TextField(
                   controller: _districtsController,
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     labelText: 'Distritos o zonas prioritarias (opcional)',
                     hintText: 'Ej. Paucarpata, Cayma, Miraflores',
-                    border: OutlineInputBorder(),
+                    filled: true,
+                    fillColor: Colors.white,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide:
+                          const BorderSide(color: InProjectColors.border),
+                    ),
                   ),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: InProjectSpacing.medium),
           _SectionBox(
             title: '3. Documentos de verificación',
             subtitle:
@@ -351,33 +376,30 @@ class _ProviderAccreditationScreenState
               ],
             ),
           ),
-          const SizedBox(height: 18),
-          SizedBox(
-            height: 52,
-            child: ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: providerNavy,
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
+          const SizedBox(height: 20),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: InProjectColors.navy,
+              foregroundColor: Colors.white,
+              minimumSize: const Size.fromHeight(52),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
               ),
-              onPressed: _isSaving ? null : _saveAccreditation,
-              child: _isSaving
-                  ? const SizedBox(
-                      width: 22,
-                      height: 22,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Colors.white,
-                      ),
-                    )
-                  : const Text(
-                      'Guardar acreditación y cobertura',
-                      style:
-                          TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                    ),
             ),
+            onPressed: _isSaving ? null : _saveAccreditation,
+            child: _isSaving
+                ? const SizedBox(
+                    width: 22,
+                    height: 22,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  )
+                : const Text(
+                    'Guardar acreditación y cobertura',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                  ),
           ),
         ],
       ),
@@ -399,24 +421,24 @@ class _SectionBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ProviderBox(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Text(
             title,
             style: const TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.bold,
-              color: providerNavy,
+              fontSize: 17,
+              fontWeight: FontWeight.w600,
+              color: InProjectColors.navy,
             ),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 6),
           Text(
             subtitle,
-            style: const TextStyle(fontSize: 13, color: providerMutedText),
+            style: const TextStyle(fontSize: 13, color: InProjectColors.muted),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: InProjectSpacing.medium),
           child,
         ],
       ),
@@ -438,35 +460,44 @@ class _DocumentTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ProviderBox(
-      radius: 10,
-      color: hasFile ? const Color(0xFFF1FAF3) : const Color(0xFFF8FAFC),
-      borderColor: hasFile ? const Color(0xFF4CAF50) : const Color(0xFFCBD5E1),
+      radius: 12,
+      color: hasFile ? const Color(0xFFF1FAF3) : InProjectColors.background,
+      borderColor:
+          hasFile ? InProjectColors.success : InProjectColors.border,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       onTap: onTap,
       child: Row(
         children: <Widget>[
           Icon(
             hasFile ? Icons.check_circle : Icons.upload_file_outlined,
-            color: hasFile ? const Color(0xFF2E7D32) : providerNavy,
+            color: hasFile ? InProjectColors.success : InProjectColors.navy,
           ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Text(label, style: const TextStyle(fontSize: 14)),
+                Text(
+                  label,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    color: InProjectColors.navy,
+                  ),
+                ),
                 const SizedBox(height: 2),
                 Text(
                   hasFile ? 'Documento cargado' : 'Pendiente (toca para cargar)',
                   style: TextStyle(
                     fontSize: 12,
-                    color: hasFile ? const Color(0xFF2E7D32) : providerMutedText,
+                    color: hasFile
+                        ? InProjectColors.success
+                        : InProjectColors.muted,
                   ),
                 ),
               ],
             ),
           ),
-          const Icon(Icons.chevron_right, color: providerMutedText),
+          const Icon(Icons.chevron_right, color: InProjectColors.muted),
         ],
       ),
     );

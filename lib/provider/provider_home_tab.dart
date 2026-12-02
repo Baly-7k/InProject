@@ -4,11 +4,14 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../design/brand.dart';
+import '../design/components.dart';
 import 'provider_accreditation_screen.dart';
 import 'provider_catalog.dart';
+import 'provider_rates_screen.dart';
 
-/// Pestaña Inicio (Primer Avance) del Proveedor: resumen profesional,
-/// disponibilidad en tiempo real y acceso a Acreditación y Cobertura.
+/// Pestaña Inicio (Primer Avance) del Proveedor alineada al sistema visual
+/// compartido (`lib/design/`).
 class ProviderHomeTab extends StatefulWidget {
   const ProviderHomeTab({
     super.key,
@@ -62,7 +65,7 @@ class _ProviderHomeTabState extends State<ProviderHomeTab> {
   @override
   Widget build(BuildContext context) {
     final data = widget.userData;
-    final fullName = [
+    final fullName = <String>[
       data['nombre']?.toString() ?? 'Proveedor',
       data['apellidoPaterno']?.toString() ?? '',
     ].where((s) => s.trim().isNotEmpty).join(' ');
@@ -83,6 +86,9 @@ class _ProviderHomeTabState extends State<ProviderHomeTab> {
       data['providerDepartments'] ?? <dynamic>[],
     );
     final districts = data['providerDistricts']?.toString() ?? '';
+    final rates = data['providerRates'] as List<dynamic>? ?? <dynamic>[];
+    final portfolio =
+        data['providerPortfolio'] as List<dynamic>? ?? <dynamic>[];
 
     final hasClientRole =
         widget.userRoles.map((r) => r.toString()).contains('cliente');
@@ -102,16 +108,31 @@ class _ProviderHomeTabState extends State<ProviderHomeTab> {
             : departments.join(', '));
 
     return ColoredBox(
-      color: providerBackground,
+      color: InProjectColors.background,
       child: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(20),
         children: <Widget>[
-          // Cabecera principal del proveedor
+          Text(
+            'Hola, $fullName',
+            style: const TextStyle(
+              fontSize: 24,
+              fontWeight: FontWeight.w700,
+              color: InProjectColors.navy,
+            ),
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'Panel del proveedor • Conectando oportunidades.',
+            style: TextStyle(color: InProjectColors.muted),
+          ),
+          const SizedBox(height: 20),
+
+          // Tarjeta hero azul marino consistente con el apartado de Cliente
           Container(
-            padding: const EdgeInsets.all(18),
+            padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
-              color: providerNavy,
-              borderRadius: BorderRadius.circular(16),
+              color: InProjectColors.navy,
+              borderRadius: BorderRadius.circular(20),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -119,14 +140,14 @@ class _ProviderHomeTabState extends State<ProviderHomeTab> {
                 Row(
                   children: <Widget>[
                     CircleAvatar(
-                      radius: 28,
+                      radius: 26,
                       backgroundColor: Colors.white,
                       backgroundImage: avatar,
                       child: avatar == null
                           ? const Icon(
-                              Icons.engineering,
-                              color: providerNavy,
-                              size: 30,
+                              Icons.engineering_outlined,
+                              color: InProjectColors.navy,
+                              size: 28,
                             )
                           : null,
                     ),
@@ -136,19 +157,21 @@ class _ProviderHomeTabState extends State<ProviderHomeTab> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: <Widget>[
                           Text(
-                            fullName,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
                             professions.isNotEmpty
                                 ? professions.join(' • ')
                                 : (category ?? 'Oficio por configurar'),
                             maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 17,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            coverageText,
+                            maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                               color: Color(0xFFDCE6F5),
@@ -160,46 +183,53 @@ class _ProviderHomeTabState extends State<ProviderHomeTab> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 14),
                 Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
+                  spacing: InProjectSpacing.small,
+                  runSpacing: InProjectSpacing.small,
                   children: <Widget>[
-                    _StatusBadge(
-                      icon: hasDni ? Icons.verified_user : Icons.pending_outlined,
+                    _HeroBadge(
+                      icon: hasDni
+                          ? Icons.verified_user_outlined
+                          : Icons.pending_outlined,
                       label: hasDni ? 'DNI Verificado' : 'DNI Pendiente',
                       color: hasDni
                           ? const Color(0xFF22C55E)
-                          : const Color(0xFFF59E0B),
+                          : InProjectColors.orange,
                     ),
-                    _StatusBadge(
-                      icon: Icons.location_on_outlined,
-                      label: coverageText,
-                      color: const Color(0xFF60A5FA),
+                    _HeroBadge(
+                      icon: Icons.circle,
+                      label: isAvailable == true ? 'En línea' : 'No disponible',
+                      color: isAvailable == true
+                          ? const Color(0xFF22C55E)
+                          : const Color(0xFF94A3B8),
                     ),
                   ],
                 ),
                 if (hasClientRole) ...<Widget>[
-                  const SizedBox(height: 14),
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: providerOrange,
-                        side: const BorderSide(color: providerOrange),
+                  const SizedBox(height: 16),
+                  FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: InProjectColors.orange,
+                      foregroundColor: InProjectColors.navy,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
                       ),
-                      onPressed: () => widget.onSwitchRole('cliente'),
-                      icon: const Icon(Icons.swap_horiz, size: 18),
-                      label: const Text('Ir a Modo Cliente'),
+                    ),
+                    onPressed: () => widget.onSwitchRole('cliente'),
+                    icon: const Icon(Icons.swap_horiz, size: 18),
+                    label: const Text(
+                      'Ir a Modo Cliente',
+                      style: TextStyle(fontWeight: FontWeight.w600),
                     ),
                   ),
                 ],
               ],
             ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: InProjectSpacing.medium),
 
-          // Toggle de disponibilidad
+          // Toggle de disponibilidad en tiempo real
           ProviderBox(
             child: SwitchListTile(
               title: Text(
@@ -207,27 +237,29 @@ class _ProviderHomeTabState extends State<ProviderHomeTab> {
                     ? 'Estado: EN LÍNEA (Disponible)'
                     : 'Estado: NO DISPONIBLE',
                 style: TextStyle(
-                  fontWeight: FontWeight.bold,
+                  fontWeight: FontWeight.w600,
                   color: isAvailable == true
-                      ? const Color(0xFF15803D)
-                      : providerMutedText,
+                      ? InProjectColors.success
+                      : InProjectColors.muted,
                 ),
               ),
               subtitle: const Text(
                 'Actívalo para mostrarte disponible ante solicitudes.',
+                style: TextStyle(color: InProjectColors.muted),
               ),
-              activeThumbColor: const Color(0xFF16A34A),
+              activeThumbColor: InProjectColors.success,
               value: isAvailable == true,
               onChanged: _updatingAvailability ? null : _toggleAvailability,
             ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: InProjectSpacing.medium),
 
-          // Tarjeta de acreditación con borde completo sin cortes
+          // Tarjeta de acreditación de oficio y cobertura
           ProviderBox(
             color: isAccredited ? Colors.white : const Color(0xFFFFF8E6),
-            borderColor: isAccredited ? providerBorderColor : providerOrange,
-            padding: const EdgeInsets.all(16),
+            borderColor:
+                isAccredited ? InProjectColors.border : InProjectColors.orange,
+            padding: const EdgeInsets.all(InProjectSpacing.medium),
             onTap: () => Navigator.push(
               context,
               MaterialPageRoute<void>(
@@ -240,7 +272,9 @@ class _ProviderHomeTabState extends State<ProviderHomeTab> {
                   width: 44,
                   height: 44,
                   decoration: BoxDecoration(
-                    color: (isAccredited ? providerNavy : providerOrange)
+                    color: (isAccredited
+                            ? InProjectColors.navy
+                            : InProjectColors.orange)
                         .withValues(alpha: 0.14),
                     borderRadius: BorderRadius.circular(10),
                   ),
@@ -248,8 +282,9 @@ class _ProviderHomeTabState extends State<ProviderHomeTab> {
                     isAccredited
                         ? Icons.badge_outlined
                         : Icons.assignment_late_outlined,
-                    color:
-                        isAccredited ? providerNavy : const Color(0xFFB45309),
+                    color: isAccredited
+                        ? InProjectColors.navy
+                        : const Color(0xFFC77700),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -262,9 +297,9 @@ class _ProviderHomeTabState extends State<ProviderHomeTab> {
                             ? 'Acreditación y cobertura configurada'
                             : 'Completa tu acreditación de oficio',
                         style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 15,
-                          color: providerNavy,
+                          fontWeight: FontWeight.w600,
+                          fontSize: 16,
+                          color: InProjectColors.navy,
                         ),
                       ),
                       const SizedBox(height: 4),
@@ -274,46 +309,112 @@ class _ProviderHomeTabState extends State<ProviderHomeTab> {
                             : 'Selecciona tu categoría, hasta 5 profesiones y tu cobertura geográfica.',
                         style: const TextStyle(
                           fontSize: 13,
-                          color: providerMutedText,
+                          color: InProjectColors.muted,
                         ),
                       ),
                     ],
                   ),
                 ),
                 const SizedBox(width: 8),
-                const Icon(Icons.chevron_right, color: providerMutedText),
+                const Icon(Icons.chevron_right, color: InProjectColors.muted),
               ],
             ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: InProjectSpacing.medium),
 
-          // Resumen actual del perfil técnico guardado
+          // Tarjeta de Tarifas y Portafolio de obras (nuevo apartado)
           ProviderBox(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(InProjectSpacing.medium),
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute<void>(
+                builder: (_) => ProviderPortfolioRatesScreen(userData: data),
+              ),
+            ),
+            child: Row(
+              children: <Widget>[
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: InProjectColors.navy.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(
+                    Icons.photo_library_outlined,
+                    color: InProjectColors.navy,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      const Text(
+                        'Tarifas y portafolio de obras',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 16,
+                          color: InProjectColors.navy,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '${rates.length} tarifa(s) • ${portfolio.length} foto(s) registradas',
+                        style: const TextStyle(
+                          fontSize: 13,
+                          color: InProjectColors.muted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                const Icon(Icons.chevron_right, color: InProjectColors.muted),
+              ],
+            ),
+          ),
+          const SizedBox(height: InProjectSpacing.medium),
+
+          // Resumen técnico con InProjectStatus
+          ProviderBox(
+            padding: const EdgeInsets.all(20),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                const Text(
-                  'Resumen de tu perfil técnico',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: providerNavy,
-                  ),
+                Row(
+                  children: <Widget>[
+                    const Expanded(
+                      child: Text(
+                        'Resumen de tu perfil técnico',
+                        style: TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w600,
+                          color: InProjectColors.navy,
+                        ),
+                      ),
+                    ),
+                    InProjectStatus(
+                      label: isAccredited ? 'Acreditado' : 'Pendiente',
+                      color: isAccredited
+                          ? InProjectColors.success
+                          : const Color(0xFFC77700),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 14),
                 _SummaryRow(
                   label: 'Categoría',
                   value: category ?? 'Sin definir',
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 8),
                 _SummaryRow(
                   label: 'Profesiones',
                   value: professions.isEmpty
                       ? 'Sin seleccionar'
                       : professions.join(', '),
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 8),
                 _SummaryRow(
                   label: 'Cobertura',
                   value: districts.isNotEmpty
@@ -323,19 +424,19 @@ class _ProviderHomeTabState extends State<ProviderHomeTab> {
               ],
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 20),
 
-          // Botones de navegación rápida a los demás apartados
+          // Accesos directos con botones estandarizados
           Row(
             children: <Widget>[
               Expanded(
-                child: ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: providerNavy,
+                child: FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: InProjectColors.navy,
                     foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    minimumSize: const Size(48, 50),
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(14),
                     ),
                   ),
                   onPressed: () => widget.onNavigateTab(1),
@@ -347,11 +448,11 @@ class _ProviderHomeTabState extends State<ProviderHomeTab> {
               Expanded(
                 child: OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: providerNavy,
-                    side: const BorderSide(color: providerNavy),
-                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    foregroundColor: InProjectColors.navy,
+                    side: const BorderSide(color: InProjectColors.border),
+                    minimumSize: const Size(48, 50),
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(14),
                     ),
                   ),
                   onPressed: () => widget.onNavigateTab(2),
@@ -360,6 +461,15 @@ class _ProviderHomeTabState extends State<ProviderHomeTab> {
                 ),
               ),
             ],
+          ),
+          const SizedBox(height: 12),
+          TextButton.icon(
+            style: TextButton.styleFrom(
+              foregroundColor: InProjectColors.navy,
+            ),
+            onPressed: () => widget.onNavigateTab(3),
+            icon: const Icon(Icons.help_outline),
+            label: const Text('¿Necesitas ayuda?'),
           ),
         ],
       ),
@@ -385,14 +495,14 @@ class _SummaryRow extends StatelessWidget {
             style: const TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w600,
-              color: providerMutedText,
+              color: InProjectColors.muted,
             ),
           ),
         ),
         Expanded(
           child: Text(
             value,
-            style: const TextStyle(fontSize: 13, color: providerNavy),
+            style: const TextStyle(fontSize: 14, color: InProjectColors.navy),
           ),
         ),
       ],
@@ -400,8 +510,8 @@ class _SummaryRow extends StatelessWidget {
   }
 }
 
-class _StatusBadge extends StatelessWidget {
-  const _StatusBadge({
+class _HeroBadge extends StatelessWidget {
+  const _HeroBadge({
     required this.icon,
     required this.label,
     required this.color,
@@ -417,20 +527,20 @@ class _StatusBadge extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.18),
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(8),
         border: Border.all(color: color.withValues(alpha: 0.65)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          Icon(icon, size: 14, color: Colors.white),
-          const SizedBox(width: 5),
-          Flexible(
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: Colors.white, fontSize: 12),
+          Icon(icon, size: 13, color: Colors.white),
+          const SizedBox(width: 6),
+          Text(
+            label,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
             ),
           ),
         ],

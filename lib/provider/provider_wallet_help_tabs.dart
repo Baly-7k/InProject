@@ -1,8 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../design/brand.dart';
 import 'provider_catalog.dart';
 
-/// Vista de estado pendiente para la pestaña Trabajos en el primer avance.
+/// Vista de estado pendiente para la pestaña Trabajos en el primer avance,
+/// alineada al diseño de `DashboardSection` en `lib/panel/dashboard_views.dart`.
 class ProviderJobsPendingTab extends StatelessWidget {
   const ProviderJobsPendingTab({super.key});
 
@@ -12,8 +14,7 @@ class ProviderJobsPendingTab extends StatelessWidget {
       icon: Icons.work_outline,
       title: 'Trabajos disponibles',
       description:
-          'Aquí aparecerán las solicitudes publicadas por los clientes para que puedas revisar detalles y enviar tu postulación.',
-      note: 'Se habilitará en la siguiente entrega al integrar las publicaciones del módulo Cliente.',
+          'Aquí aparecerán las solicitudes publicadas por los clientes para que puedas revisar detalles y enviar tu postulación. Este recorrido se habilitará en la siguiente entrega.',
     );
   }
 }
@@ -28,43 +29,42 @@ class ProviderWalletPendingTab extends StatelessWidget {
       icon: Icons.account_balance_wallet_outlined,
       title: 'Billetera del Proveedor',
       description:
-          'Aquí consultarás tus fondos en custodia, comisiones y saldo disponible para retiro.',
-      note: 'Los pagos y retiros aún no están habilitados en este primer avance.',
+          'La billetera aún no está habilitada. Por ahora no se realizan cobros, retiros ni pagos desde la aplicación.',
     );
   }
 }
 
-/// Pestaña Ayuda básica del Proveedor.
+/// Pestaña Ayuda básica del Proveedor con el mismo formato del panel de Cliente.
 class ProviderHelpTab extends StatelessWidget {
   const ProviderHelpTab({super.key});
 
   @override
   Widget build(BuildContext context) {
     return ColoredBox(
-      color: providerBackground,
+      color: InProjectColors.background,
       child: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(20),
         children: const <Widget>[
           Text(
-            'Ayuda para el Proveedor',
+            '¿Cómo podemos ayudarte?',
             style: TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.bold,
-              color: providerNavy,
+              fontSize: 24,
+              fontWeight: FontWeight.w700,
+              color: InProjectColors.navy,
             ),
           ),
-          SizedBox(height: 6),
+          SizedBox(height: 12),
           Text(
-            'Información básica de este primer avance del módulo.',
-            style: TextStyle(color: providerMutedText),
+            'Encuentra respuestas sobre la navegación del módulo de Proveedor.',
+            style: TextStyle(color: InProjectColors.muted),
           ),
-          SizedBox(height: 16),
+          SizedBox(height: 20),
           ProviderBox(
             child: ExpansionTile(
               title: Text('¿Cómo configuro mi oficio y cobertura?'),
               children: <Widget>[
                 Padding(
-                  padding: EdgeInsets.fromLTRB(16, 0, 16, 16),
+                  padding: EdgeInsets.all(16),
                   child: Text(
                     'En la pestaña Inicio, toca la tarjeta de acreditación para elegir tu categoría, hasta 5 profesiones y los departamentos donde atiendes.',
                   ),
@@ -72,13 +72,13 @@ class ProviderHelpTab extends StatelessWidget {
               ],
             ),
           ),
-          SizedBox(height: 10),
+          SizedBox(height: 12),
           ProviderBox(
             child: ExpansionTile(
               title: Text('¿Para qué sirve el switch En línea?'),
               children: <Widget>[
                 Padding(
-                  padding: EdgeInsets.fromLTRB(16, 0, 16, 16),
+                  padding: EdgeInsets.all(16),
                   child: Text(
                     'Indica si estás disponible para recibir oportunidades de trabajo y visitas técnicas.',
                   ),
@@ -86,13 +86,13 @@ class ProviderHelpTab extends StatelessWidget {
               ],
             ),
           ),
-          SizedBox(height: 10),
+          SizedBox(height: 12),
           ProviderBox(
             child: ExpansionTile(
               title: Text('¿Cómo vuelvo al Modo Cliente?'),
               children: <Widget>[
                 Padding(
-                  padding: EdgeInsets.fromLTRB(16, 0, 16, 16),
+                  padding: EdgeInsets.all(16),
                   child: Text(
                     'Usa el botón "Ir a Modo Cliente" en Inicio o el menú de los 3 puntos arriba a la derecha.',
                   ),
@@ -111,65 +111,38 @@ class _PendingSectionView extends StatelessWidget {
     required this.icon,
     required this.title,
     required this.description,
-    required this.note,
   });
 
   final IconData icon;
   final String title;
   final String description;
-  final String note;
 
   @override
   Widget build(BuildContext context) {
     return ColoredBox(
-      color: providerBackground,
-      child: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
-          child: ProviderBox(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                Container(
-                  width: 68,
-                  height: 68,
-                  decoration: BoxDecoration(
-                    color: providerOrange.withValues(alpha: 0.16),
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(icon, size: 36, color: providerNavy),
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  title,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                    color: providerNavy,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  description,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: providerNavy, height: 1.5),
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  note,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    color: providerMutedText,
-                    height: 1.4,
-                  ),
-                ),
-              ],
+      color: InProjectColors.background,
+      child: ListView(
+        padding: const EdgeInsets.all(28),
+        children: <Widget>[
+          const SizedBox(height: 40),
+          Icon(icon, size: 64, color: const Color(0xFFC77700)),
+          const SizedBox(height: 24),
+          Text(
+            title,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: 24,
+              fontWeight: FontWeight.w700,
+              color: InProjectColors.navy,
             ),
           ),
-        ),
+          const SizedBox(height: 14),
+          Text(
+            description,
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: InProjectColors.muted, height: 1.6),
+          ),
+        ],
       ),
     );
   }

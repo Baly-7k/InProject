@@ -1,11 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Paleta oficial de InProject definida en el informe funcional y Figma.
-const Color providerNavy = Color(0xFF031B35);
-const Color providerOrange = Color(0xFFFFA500);
-const Color providerBackground = Color(0xFFF4F6FA);
-const Color providerMutedText = Color(0xFF65758B);
-const Color providerBorderColor = Color(0xFFDCE3EE);
+import '../design/brand.dart';
+
+/// Alias de la paleta compartida del proyecto (`lib/design/brand.dart`).
+const Color providerNavy = InProjectColors.navy;
+const Color providerOrange = InProjectColors.orange;
+const Color providerBackground = InProjectColors.background;
+const Color providerMutedText = InProjectColors.muted;
+const Color providerBorderColor = InProjectColors.border;
 
 /// Contenedor estándar con borde completo y esquinas redondeadas sin recortes.
 class ProviderBox extends StatelessWidget {
@@ -15,7 +17,7 @@ class ProviderBox extends StatelessWidget {
     this.color = Colors.white,
     this.borderColor = providerBorderColor,
     this.borderWidth = 1.2,
-    this.radius = 14,
+    this.radius = InProjectSpacing.radius,
     this.padding,
     this.onTap,
   });
@@ -30,7 +32,8 @@ class ProviderBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final content = padding != null ? Padding(padding: padding!, child: child) : child;
+    final content =
+        padding != null ? Padding(padding: padding!, child: child) : child;
     final borderRadius = BorderRadius.circular(radius);
     return Container(
       foregroundDecoration: BoxDecoration(
@@ -191,3 +194,67 @@ const List<String> peruDepartments = <String>[
   'Tumbes',
   'Ucayali',
 ];
+
+/// Unidades de trabajo oficiales (Anexo del documento mockup2).
+const List<String> providerWorkUnits = <String>[
+  'Jornada (8h)',
+  'm²',
+  'ml (metro lineal)',
+  'und',
+  'pie²',
+  'punto',
+];
+
+/// Tarifa estándar registrada por el proveedor.
+class ProviderRate {
+  const ProviderRate({
+    required this.concept,
+    required this.unit,
+    required this.price,
+  });
+
+  final String concept;
+  final String unit;
+  final double price;
+
+  factory ProviderRate.fromMap(Map<String, dynamic> map) {
+    return ProviderRate(
+      concept: map['concept']?.toString() ?? '',
+      unit: map['unit']?.toString() ?? 'und',
+      price: (map['price'] as num?)?.toDouble() ?? 0,
+    );
+  }
+
+  Map<String, dynamic> toMap() => <String, dynamic>{
+        'concept': concept,
+        'unit': unit,
+        'price': price,
+      };
+}
+
+/// Elemento del portafolio de obras realizadas por el proveedor.
+class PortfolioItem {
+  const PortfolioItem({
+    required this.title,
+    required this.description,
+    required this.imageBase64,
+  });
+
+  final String title;
+  final String description;
+  final String imageBase64;
+
+  factory PortfolioItem.fromMap(Map<String, dynamic> map) {
+    return PortfolioItem(
+      title: map['title']?.toString() ?? 'Obra realizada',
+      description: map['description']?.toString() ?? '',
+      imageBase64: map['imageBase64']?.toString() ?? '',
+    );
+  }
+
+  Map<String, dynamic> toMap() => <String, dynamic>{
+        'title': title,
+        'description': description,
+        'imageBase64': imageBase64,
+      };
+}

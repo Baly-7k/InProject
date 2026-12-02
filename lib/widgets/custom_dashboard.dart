@@ -6,6 +6,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 import '../main.dart'; // Importamos main para acceder a WelcomeScreen
 import '../profile.dart';
 import '../client/client_area.dart';
+import '../design/brand.dart';
 import '../provider/dashboard.dart';
 
 class CustomDashboard extends StatefulWidget {
@@ -100,21 +101,22 @@ class _CustomDashboardState extends State<CustomDashboard> {
 
         return Scaffold(
           appBar: AppBar(
-            backgroundColor: const Color(0xFFF5A623),
+            backgroundColor: InProjectColors.navy,
+            foregroundColor: Colors.white,
             title: Row(
               children: [
                 CircleAvatar(
                   radius: 18,
                   backgroundImage: profileImage,
                   backgroundColor: Colors.white,
-                  child: profileImage == null ? const Icon(Icons.person, color: Colors.grey) : null,
+                  child: profileImage == null ? const Icon(Icons.person, color: InProjectColors.navy) : null,
                 ),
                 const SizedBox(width: 10),
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(userName, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white)),
-                    Text(_currentRole.toUpperCase(), style: const TextStyle(fontSize: 12, color: Colors.white70)),
+                    Text(_currentRole.toUpperCase(), style: const TextStyle(fontSize: 12, color: InProjectColors.orange, fontWeight: FontWeight.w600)),
                   ],
                 ),
               ],
@@ -165,7 +167,7 @@ class _CustomDashboardState extends State<CustomDashboard> {
                     backgroundColor: Colors.white,
                     child: profileImage == null ? const Icon(Icons.person, size: 40, color: Colors.grey) : null,
                   ),
-                  decoration: const BoxDecoration(color: Color(0xFFF5A623)),
+                  decoration: const BoxDecoration(color: InProjectColors.navy),
                 ),
                 ListTile(
                   leading: const Icon(Icons.dashboard),
@@ -196,15 +198,16 @@ class _CustomDashboardState extends State<CustomDashboard> {
           body: _buildBody(currentData),
           bottomNavigationBar: BottomNavigationBar(
             type: BottomNavigationBarType.fixed,
+            backgroundColor: Colors.white,
             currentIndex: _selectedIndex,
             onTap: (index) => setState(() => _selectedIndex = index),
-            selectedItemColor: const Color(0xFFF5A623),
-            unselectedItemColor: Colors.grey,
+            selectedItemColor: InProjectColors.navy,
+            unselectedItemColor: InProjectColors.muted,
             items: const [
-              BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Inicio'),
-              BottomNavigationBarItem(icon: Icon(Icons.work), label: 'Trabajos'),
-              BottomNavigationBarItem(icon: Icon(Icons.wallet), label: 'Billetera'),
-              BottomNavigationBarItem(icon: Icon(Icons.help), label: 'Ayuda'),
+              BottomNavigationBarItem(icon: Icon(Icons.home_outlined), activeIcon: Icon(Icons.home), label: 'Inicio'),
+              BottomNavigationBarItem(icon: Icon(Icons.work_outline), activeIcon: Icon(Icons.work), label: 'Trabajos'),
+              BottomNavigationBarItem(icon: Icon(Icons.account_balance_wallet_outlined), activeIcon: Icon(Icons.account_balance_wallet), label: 'Billetera'),
+              BottomNavigationBarItem(icon: Icon(Icons.help_outline), activeIcon: Icon(Icons.help), label: 'Ayuda'),
             ],
           ),
         );
