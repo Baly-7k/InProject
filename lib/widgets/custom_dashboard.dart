@@ -1,11 +1,9 @@
-import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import '../main.dart'; // Importamos main para acceder a WelcomeScreen
 import '../profile.dart';
-import '../client/client_area.dart';
 
 class CustomDashboard extends StatefulWidget {
   final String initialRole;
@@ -35,8 +33,12 @@ class _CustomDashboardState extends State<CustomDashboard> {
 
   Future<void> _logout() async {
     await FirebaseAuth.instance.signOut();
-    // ignore: empty_catches
-    try { await GoogleSignIn.instance.signOut(); } catch (e) {}
+    try {
+      await GoogleSignIn.instance.signOut();
+    } catch (e, stackTrace) {
+      debugPrint('Error al cerrar sesión de Google: $e');
+      debugPrintStack(stackTrace: stackTrace);
+    }
     if (mounted) {
       // CORRECCIÓN: Al cerrar sesión, vamos directo a WelcomeScreen
       Navigator.pushAndRemoveUntil(
@@ -66,9 +68,9 @@ class _CustomDashboardState extends State<CustomDashboard> {
         List<dynamic> currentRoles = currentData['roles'] ?? widget.userRoles;
 
         ImageProvider? profileImage;
-        if (currentData['imagen'] != null && currentData['imagen'].toString().isNotEmpty) {
-          // ignore: empty_catches
-          try { profileImage = MemoryImage(base64Decode(currentData['imagen'])); } catch (e) {}
+        final imageUrl = currentData['imagen']?.toString() ?? '';
+        if (imageUrl.isNotEmpty && imageUrl.startsWith('https://')) {
+          profileImage = NetworkImage(imageUrl);
         }
 
         String userName = currentData['nombre'] ?? 'Usuario';
@@ -98,8 +100,12 @@ class _CustomDashboardState extends State<CustomDashboard> {
               PopupMenuButton<String>(
                 icon: const Icon(Icons.more_vert, color: Colors.white),
                 onSelected: (value) {
-                  if (value == 'logout') _logout();
-                  if (value.startsWith('rol_')) _changeRole(value.replaceFirst('rol_', ''));
+                  if (value == 'logout') {
+                    _logout();
+                  }
+                  if (value.startsWith('rol_')) {
+                    _changeRole(value.replaceFirst('rol_', ''));
+                  }
                 },
                 itemBuilder: (BuildContext context) {
                   List<PopupMenuEntry<String>> menuItems = [];
@@ -110,7 +116,9 @@ class _CustomDashboardState extends State<CustomDashboard> {
                       menuItems.add(PopupMenuItem(value: 'rol_$role', child: Text('Cambiar a $rolCapitalizado')));
                     }
                   }
-                  if (menuItems.isNotEmpty) menuItems.add(const PopupMenuDivider());
+                  if (menuItems.isNotEmpty) {
+                    menuItems.add(const PopupMenuDivider());
+                  }
                   
                   menuItems.add(const PopupMenuItem(value: 'logout', child: Text('Cerrar Sesión', style: TextStyle(color: Colors.red))));
                   return menuItems;
@@ -151,7 +159,14 @@ class _CustomDashboardState extends State<CustomDashboard> {
                   onTap: () {
                     Navigator.pop(context);
                     Future.delayed(const Duration(milliseconds: 100), () {
-                      if (mounted) Navigator.push(context, MaterialPageRoute(builder: (_) => const ProfileScreen()));
+                      if (mounted) {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const ProfileScreen(),
+                          ),
+                        );
+                      }
                     });
                   },
                 ),
@@ -177,11 +192,6 @@ class _CustomDashboardState extends State<CustomDashboard> {
   }
 
   Widget _buildBody(Map<String, dynamic> currentData) {
-    if (_currentRole == 'cliente') {
-      final uid = FirebaseAuth.instance.currentUser?.uid;
-      if (uid == null) return const Center(child: Text('Inicia sesión para ver tus proyectos.'));
-      return ClientArea(index: _selectedIndex, userName: currentData['nombre']?.toString() ?? 'Usuario', accountId: uid, onNavigate: (index) => setState(() => _selectedIndex = index));
-    }
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16.0),
       child: Center(

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'client/client_area.dart';
 import 'panel/dashboard_views.dart';
