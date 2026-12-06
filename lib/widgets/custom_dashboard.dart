@@ -37,8 +37,12 @@ class _CustomDashboardState extends State<CustomDashboard> {
 
   Future<void> _logout() async {
     await FirebaseAuth.instance.signOut();
-    // ignore: empty_catches
-    try { await GoogleSignIn.instance.signOut(); } catch (e) {}
+    try {
+      await GoogleSignIn.instance.signOut();
+    } catch (e, stackTrace) {
+      debugPrint('Error al cerrar sesión de Google: $e');
+      debugPrintStack(stackTrace: stackTrace);
+    }
     if (mounted) {
       // CORRECCIÓN: Al cerrar sesión, vamos directo a WelcomeScreen
       Navigator.pushAndRemoveUntil(
@@ -92,9 +96,12 @@ class _CustomDashboardState extends State<CustomDashboard> {
         List<dynamic> currentRoles = currentData['roles'] ?? widget.userRoles;
 
         ImageProvider? profileImage;
-        if (currentData['imagen'] != null && currentData['imagen'].toString().isNotEmpty) {
+        final imageUrl = currentData['imagen']?.toString() ?? '';
+        if (imageUrl.isNotEmpty && imageUrl.startsWith('https://')) {
+          profileImage = NetworkImage(imageUrl);
+        } else if (imageUrl.isNotEmpty) {
           // ignore: empty_catches
-          try { profileImage = MemoryImage(base64Decode(currentData['imagen'])); } catch (e) {}
+          try { profileImage = MemoryImage(base64Decode(imageUrl)); } catch (e) {}
         }
 
         String userName = currentData['nombre'] ?? 'Usuario';
@@ -127,7 +134,9 @@ class _CustomDashboardState extends State<CustomDashboard> {
                 onSelected: (value) {
                   if (value == 'logout') _logout();
                   if (value == 'activate_provider') _activateProviderRole();
-                  if (value.startsWith('rol_')) _changeRole(value.replaceFirst('rol_', ''));
+                  if (value.startsWith('rol_')) {
+                    _changeRole(value.replaceFirst('rol_', ''));
+                  }
                 },
                 itemBuilder: (BuildContext context) {
                   List<PopupMenuEntry<String>> menuItems = [];
@@ -147,7 +156,9 @@ class _CustomDashboardState extends State<CustomDashboard> {
                       ),
                     );
                   }
-                  if (menuItems.isNotEmpty) menuItems.add(const PopupMenuDivider());
+                  if (menuItems.isNotEmpty) {
+                    menuItems.add(const PopupMenuDivider());
+                  }
                   
                   menuItems.add(const PopupMenuItem(value: 'logout', child: Text('Cerrar Sesión', style: TextStyle(color: Colors.red))));
                   return menuItems;
@@ -188,7 +199,14 @@ class _CustomDashboardState extends State<CustomDashboard> {
                   onTap: () {
                     Navigator.pop(context);
                     Future.delayed(const Duration(milliseconds: 100), () {
-                      if (mounted) Navigator.push(context, MaterialPageRoute(builder: (_) => const ProfileScreen()));
+                      if (mounted) {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const ProfileScreen(),
+                          ),
+                        );
+                      }
                     });
                   },
                 ),
