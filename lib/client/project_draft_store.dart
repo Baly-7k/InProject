@@ -109,6 +109,7 @@ class ProjectDraftStore extends ChangeNotifier {
   final String _key;
   List<ProjectDraft> _drafts;
   bool _saving = false;
+  bool _disposed = false;
 
   static Future<ProjectDraftStore> open(String accountId) async {
     if (accountId.trim().isEmpty) {
@@ -226,19 +227,50 @@ class ProjectDraftStore extends ChangeNotifier {
         : now;
   }
 
-  Future<void> _persist(List<ProjectDraft> next) async {
+  Future<void> publish(
+    ProjectDraft draft,
+    Future<void> Function(ProjectDraft) write,
+  ) async {
+    if (_saving) throw StateError('Ya se está guardando un cambio.');
+    final current = _drafts.where((item) => item.id == draft.id).firstOrNull;
+    if (current == null ||
+        !current.isReady ||
+        current.updatedAt != draft.updatedAt) {
+      throw StateError('El borrador cambió. Revisa los datos otra vez.');
+    }
+
     _saving = true;
     try {
-      if (!await _prefs.setString(
-        _key,
-        jsonEncode(next.map((draft) => draft.toJson()).toList()),
-      )) {
-        throw StateError('No se pudo guardar en este dispositivo.');
-      }
-      _drafts = next;
-      notifyListeners();
+      await write(current);
+      await _writeDrafts(_drafts.where((item) => item.id != draft.id).toList());
     } finally {
       _saving = false;
     }
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
+
+  Future<void> _persist(List<ProjectDraft> next) async {
+    _saving = true;
+    try {
+      await _writeDrafts(next);
+    } finally {
+      _saving = false;
+    }
+  }
+
+  Future<void> _writeDrafts(List<ProjectDraft> next) async {
+    if (!await _prefs.setString(
+      _key,
+      jsonEncode(next.map((draft) => draft.toJson()).toList()),
+    )) {
+      throw StateError('No se pudo guardar en este dispositivo.');
+    }
+    _drafts = next;
+    if (!_disposed) notifyListeners();
   }
 }

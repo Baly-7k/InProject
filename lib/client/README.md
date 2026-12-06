@@ -22,7 +22,7 @@ Propuesta para integrar la publicación de requerimientos y la lectura de postul
 
 ### Publicación y consultas
 
-1. Revisar y marcar un borrador como **Listo para publicar** sigue siendo un paso local. Al confirmar **Publicar** con sesión iniciada, se crea `projects/{projectId}` con `clientId` igual al UID de la sesión y `status: published`. Se genera el ID una sola vez por borrador y se conserva para reutilizarlo si hay que reintentar la publicación. El borrador solo se marca como publicado tras confirmar la escritura.
+1. Revisar y marcar un borrador como **Listo para publicar** sigue siendo un paso local. Al confirmar **Publicar** con sesión iniciada, se crea `projects/{projectId}` con `clientId` igual al UID de la sesión y `status: published`. El ID se deriva del UID y del ID local del borrador. La transacción conserva el documento si ya existe y el borrador se retira de la lista local después de confirmar la escritura.
 2. **Mis proyectos** consulta `projects` con `clientId == uid`. El listado de oportunidades del proveedor consulta por `status == published`. Si dichos listados se ordenan por `createdAt` en Firestore, se necesitan índices compuestos para cada filtro con ese orden.
 3. El detalle del requerimiento lee su subcolección `applications`. Cada postulación comienza como `submitted`. El cambio a `accepted` o `rejected` depende de la decisión del cliente propietario. Si se habilita la selección de un solo proveedor, el cierre del requerimiento y la aceptación de su postulación deben guardarse en una misma transacción.
 
@@ -32,4 +32,4 @@ Propuesta para integrar la publicación de requerimientos y la lectura de postul
 - Los proveedores habilitados solo consultan requerimientos publicados y solo crean su propia postulación para un requerimiento abierto. El documento y `providerId` deben coincidir con el UID de la sesión. El proveedor puede leer su propia postulación. Los permisos de proveedor deben provenir de una fuente que el usuario no pueda modificar, como declaraciones de autenticación asignadas por el servidor.
 - El dueño del requerimiento ve sus postulaciones y puede cambiar su estado. Los permisos de lectura de perfiles públicos se definen con el módulo proveedor. El recorrido de postulaciones no requiere abrir el acceso a los datos privados de `users`.
 
-La primera integración será **publicar un borrador autenticado y mostrarlo en Mis proyectos**. La escritura de postulaciones reales se coordina con el módulo proveedor. Pagos, chat y calificaciones quedan fuera de esta integración.
+La primera integración permite **publicar un borrador autenticado y mostrarlo en Mis proyectos** cuando la app usa `inproject-3593e`. `projects.rules.fragment` contiene las reglas de creación y lectura del propietario para incorporar a las reglas vigentes de ese proyecto. La consulta actual filtra por `clientId` y ordena los resultados en la app. La escritura de postulaciones reales se coordina con el módulo proveedor.
