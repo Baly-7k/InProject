@@ -1,0 +1,29 @@
+// Integrar dentro de match /databases/{database}/documents.
+match /projects/{projectId} {
+  function ownsProject() {
+    return request.auth != null && resource.data.clientId == request.auth.uid;
+  }
+
+  function validProject() {
+    let project = request.resource.data;
+    let fields = ['clientId', 'title', 'category', 'description',
+                  'publicLocation', 'budgetCents', 'status', 'createdAt', 'updatedAt'];
+    return project.keys().hasAll(fields) && project.keys().hasOnly(fields)
+      && project.clientId == request.auth.uid
+      && project.title is string && project.title.size() >= 5 && project.title.size() <= 80
+      && project.category is string && project.category.size() > 0 && project.category.size() <= 120
+      && project.description is string && project.description.size() >= 10
+      && project.description.size() <= 1500
+      && project.publicLocation is string && project.publicLocation.size() >= 3
+      && project.publicLocation.size() <= 120
+      && (project.budgetCents == null || (project.budgetCents is int
+          && project.budgetCents > 0 && project.budgetCents <= 1000000000000))
+      && project.status == 'published'
+      && project.createdAt == request.time && project.updatedAt == request.time;
+  }
+
+  // La transacción comprueba si el ID existe antes de crearlo.
+  allow get: if request.auth != null && (resource == null || ownsProject());
+  allow list: if ownsProject();
+  allow create: if request.auth != null && validProject();
+}
