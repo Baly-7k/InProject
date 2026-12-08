@@ -8,6 +8,38 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
+  test('Lee el formato anterior y escribe los campos acordados', () {
+    final legacy = ProjectRequestDetails.fromJson({
+      'specialty': 'Pintor',
+      'coverage': 'departmental',
+      'requestType': 'onlineQuote',
+      'providerType': 'independent',
+    });
+    expect(legacy.specialties, ['Pintor']);
+    expect(legacy.hasLocation, isFalse);
+
+    const details = ProjectRequestDetails(
+      specialties: ['Pintor', 'Mayoliquero'],
+      coverage: ProjectCoverage.departmental,
+      requestType: ProjectRequestType.onlineQuote,
+      providerType: ProjectProviderType.independent,
+      department: 'Arequipa',
+      district: 'Paucarpata',
+    );
+    expect(details.toJson(), {
+      'specialties': ['Pintor', 'Mayoliquero'],
+      'coverageScope': 'departamental',
+      'serviceMode': 'cotizacion_online',
+      'providerTypeTarget': 'independientes',
+      'department': 'Arequipa',
+      'district': 'Paucarpata',
+    });
+    expect(
+      ProjectRequestDetails.fromJson(details.toJson()).hasLocation,
+      isTrue,
+    );
+  });
+
   Future<ProjectDraft> save(
     ProjectDraftStore store, {
     String? id,

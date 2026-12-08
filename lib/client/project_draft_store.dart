@@ -5,6 +5,94 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../panel/dashboard_views.dart' show technicalCategories;
 
+enum ProjectCoverage {
+  regional('Regional', 'regional'),
+  departmental('Departamental', 'departamental'),
+  national('Nacional', 'nacional');
+
+  const ProjectCoverage(this.label, this.key);
+  final String label;
+  final String key;
+}
+
+enum ProjectRequestType {
+  technicalVisit('Visita técnica', 'visita_tecnica'),
+  onlineQuote('Cotización en línea', 'cotizacion_online');
+
+  const ProjectRequestType(this.label, this.key);
+  final String label;
+  final String key;
+}
+
+enum ProjectProviderType {
+  company('Empresa', 'empresas'),
+  independent('Independiente', 'independientes');
+
+  const ProjectProviderType(this.label, this.key);
+  final String label;
+  final String key;
+}
+
+class ProjectRequestDetails {
+  const ProjectRequestDetails({
+    required this.specialties,
+    required this.coverage,
+    required this.requestType,
+    required this.providerType,
+    this.department,
+    this.province,
+    this.district,
+    this.otherSpecialty,
+  });
+
+  static const validityHours = 24;
+  final List<String> specialties;
+  final String? department, province, district, otherSpecialty;
+  final ProjectCoverage coverage;
+  final ProjectRequestType requestType;
+  final ProjectProviderType providerType;
+  bool get hasLocation =>
+      department?.trim().isNotEmpty == true &&
+      district?.trim().isNotEmpty == true;
+
+  Map<String, Object> toJson() => {
+    'specialties': specialties,
+    'coverageScope': coverage.key,
+    'serviceMode': requestType.key,
+    'providerTypeTarget': providerType.key,
+    'department': ?department,
+    'province': ?province,
+    'district': ?district,
+    'otherSpecialty': ?otherSpecialty,
+  };
+
+  factory ProjectRequestDetails.fromJson(
+    Map<String, dynamic> json,
+  ) => ProjectRequestDetails(
+    specialties: List<String>.unmodifiable(
+      (json['specialties'] as List?)?.cast<String>() ??
+          [json['specialty'] as String],
+    ),
+    department: json['department'] as String?,
+    province: json['province'] as String?,
+    district: json['district'] as String?,
+    otherSpecialty: json['otherSpecialty'] as String?,
+    coverage: ProjectCoverage.values.firstWhere(
+      (value) =>
+          value.key == json['coverageScope'] || value.name == json['coverage'],
+    ),
+    requestType: ProjectRequestType.values.firstWhere(
+      (value) =>
+          value.key == json['serviceMode'] || value.name == json['requestType'],
+    ),
+    providerType: ProjectProviderType.values.firstWhere(
+      (value) =>
+          value.key == json['providerTypeTarget'] ||
+          value.name == json['providerType'],
+    ),
+  );
+}
+
 class ProjectDraft {
   const ProjectDraft({
     required this.id,
@@ -16,6 +104,7 @@ class ProjectDraft {
     required this.updatedAt,
     this.budget,
     this.readyAt,
+    this.requestDetails,
   });
   final String id;
   final String title;
@@ -26,8 +115,13 @@ class ProjectDraft {
   final DateTime createdAt;
   final DateTime updatedAt;
   final DateTime? readyAt;
+  final ProjectRequestDetails? requestDetails;
   bool get isReady => readyAt != null;
-  String get statusLabel => isReady ? 'Listo para publicar' : 'Borrador local';
+  String get statusLabel => !isReady
+      ? 'Borrador local'
+      : requestDetails == null
+      ? 'Listo para publicar'
+      : 'Listo para enviar a revisión';
 
   Map<String, Object?> toJson() => {
     'id': id,
@@ -39,6 +133,7 @@ class ProjectDraft {
     'createdAt': createdAt.toIso8601String(),
     'updatedAt': updatedAt.toIso8601String(),
     'readyAt': readyAt?.toIso8601String(),
+    if (requestDetails != null) 'requestDetails': requestDetails!.toJson(),
   };
 
   factory ProjectDraft.fromJson(Map<String, dynamic> json) {
@@ -54,14 +149,19 @@ class ProjectDraft {
       readyAt: json['readyAt'] == null
           ? null
           : DateTime.parse(json['readyAt'] as String),
+      requestDetails: json['requestDetails'] == null
+          ? null
+          : ProjectRequestDetails.fromJson(
+              Map<String, dynamic>.from(json['requestDetails'] as Map),
+            ),
     );
     if (draft.id.isEmpty ||
         validateTitle(draft.title) != null ||
         validateDescription(draft.description) != null ||
         validateLocation(draft.location) != null ||
-        !technicalCategories.any(
-          (category) => category.title == draft.category,
-        ) ||
+        !validProjectCategory(draft.category) ||
+        (draft.requestDetails != null &&
+            !validProjectSpecialties(draft.requestDetails!.specialties)) ||
         (draft.budget != null &&
             (!draft.budget!.isFinite || draft.budget! <= 0))) {
       throw const FormatException('Borrador no válido');
@@ -69,6 +169,23 @@ class ProjectDraft {
     return draft;
   }
 }
+
+bool validProjectCategory(String value) =>
+    value == 'Otros' ||
+    technicalCategories.any((category) => category.title == value);
+
+String? validateSpecialty(String? value) {
+  final text = value?.trim() ?? '';
+  return text.length < 3 || text.length > 80
+      ? 'Indica una especialidad de 3 a 80 caracteres.'
+      : null;
+}
+
+bool validProjectSpecialties(List<String> values) =>
+    values.isNotEmpty &&
+    values.length <= 5 &&
+    values.toSet().length == values.length &&
+    values.every((value) => validateSpecialty(value) == null);
 
 String? validateTitle(String? value) {
   final text = value?.trim() ?? '';
@@ -146,6 +263,7 @@ class ProjectDraftStore extends ChangeNotifier {
     required String description,
     required String location,
     String budget = '',
+    ProjectRequestDetails? requestDetails,
   }) async {
     if (_saving) throw StateError('Ya hay un borrador guardándose.');
     final error =
@@ -154,8 +272,12 @@ class ProjectDraftStore extends ChangeNotifier {
         validateLocation(location) ??
         validateBudget(budget);
     if (error != null) throw ArgumentError(error);
-    if (!technicalCategories.any((item) => item.title == category)) {
+    if (!validProjectCategory(category)) {
       throw ArgumentError('Selecciona un rubro técnico.');
+    }
+    if (requestDetails != null &&
+        !validProjectSpecialties(requestDetails.specialties)) {
+      throw ArgumentError('Indica una especialidad válida.');
     }
     final index = id == null
         ? -1
@@ -179,6 +301,7 @@ class ProjectDraftStore extends ChangeNotifier {
           : double.parse(budget.trim().replaceAll(',', '.')),
       createdAt: index < 0 ? now : _drafts[index].createdAt,
       updatedAt: now,
+      requestDetails: requestDetails,
     );
     final next = [..._drafts];
     if (index < 0) {
@@ -216,6 +339,7 @@ class ProjectDraftStore extends ChangeNotifier {
       createdAt: draft.createdAt,
       updatedAt: now,
       readyAt: now,
+      requestDetails: draft.requestDetails,
     );
     await _persist(next);
   }

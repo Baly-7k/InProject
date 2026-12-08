@@ -13,8 +13,9 @@ class DemoCandidate {
     this.rating,
     this.reviews,
     this.dailyRate,
+    this.location,
   );
-  final String id, name, specialty;
+  final String id, name, specialty, location;
   final int price, reviews, dailyRate;
   final double rating;
 }
@@ -28,6 +29,7 @@ const demoCandidates = [
     4.9,
     28,
     120,
+    'Paucarpata, Arequipa',
   ),
   DemoCandidate(
     'marcos',
@@ -37,6 +39,7 @@ const demoCandidates = [
     4.7,
     19,
     130,
+    'Mariano Melgar, Arequipa',
   ),
   DemoCandidate(
     'juan',
@@ -46,6 +49,7 @@ const demoCandidates = [
     4.8,
     14,
     110,
+    'Yura, Arequipa',
   ),
 ];
 
@@ -365,6 +369,8 @@ class DemoProfessionalPage extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Text(candidate.specialty, textAlign: TextAlign.center),
+          const SizedBox(height: 6),
+          Text(candidate.location, textAlign: TextAlign.center),
           const SizedBox(height: 6),
           Text(
             '★ ${candidate.rating} · ${candidate.reviews} opiniones de ejemplo',

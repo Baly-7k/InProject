@@ -59,6 +59,8 @@ void main() {
         220,
         scrollable: find.byType(Scrollable).first,
       );
+      await tester.ensureVisible(find.text('Seleccionar propuesta'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Seleccionar propuesta'));
       await tester.pumpAndSettle();
       await tester.scrollUntilVisible(

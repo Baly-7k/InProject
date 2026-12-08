@@ -2,6 +2,27 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:app/main_client_preview.dart';
+import 'package:app/client/project_draft_store.dart';
+
+Future<void> choose<T>(
+  WidgetTester tester,
+  String option, {
+  int index = 0,
+}) async {
+  await tester.tap(find.byType(DropdownButtonFormField<T>).at(index));
+  await tester.pumpAndSettle();
+  final item = find.text(option).last;
+  await tester.ensureVisible(item);
+  await tester.tap(item);
+  await tester.pumpAndSettle();
+}
+
+Future<void> continueRequest(WidgetTester tester) async {
+  final button = find.text('Continuar');
+  await tester.ensureVisible(button);
+  await tester.tap(button);
+  await tester.pumpAndSettle();
+}
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
@@ -30,27 +51,30 @@ void main() {
     );
     await tester.tap(find.text('Crear proyecto'));
     await tester.pumpAndSettle();
+    await choose<String>(tester, 'Soldadura y estructuras');
+    await tester.tap(find.widgetWithText(FilterChip, 'Soldador'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilterChip, 'Herrero'));
+    await tester.pumpAndSettle();
+    await continueRequest(tester);
+    await choose<ProjectCoverage>(tester, 'Departamental');
+    await choose<String>(tester, 'Arequipa');
+    await tester.enterText(
+      find.byKey(const Key('project_district')),
+      'Paucarpata',
+    );
+    await continueRequest(tester);
     await tester.enterText(
       find.byKey(const Key('project_title')),
       'Rejas para cochera',
     );
-    await tester.tap(find.byType(DropdownButtonFormField<String>));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Soldadura y estructuras').last);
-    await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const Key('project_description')),
       'Necesito instalar rejas metálicas en la cochera.',
     );
-    await tester.scrollUntilVisible(
-      find.byKey(const Key('project_location')),
-      150,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.enterText(
-      find.byKey(const Key('project_location')),
-      'Paucarpata, Arequipa',
-    );
+    await continueRequest(tester);
+    await choose<ProjectRequestType>(tester, 'Cotización en línea');
+    await choose<ProjectProviderType>(tester, 'Independiente');
     await tester.scrollUntilVisible(
       find.text('Guardar borrador'),
       150,
@@ -62,13 +86,14 @@ void main() {
     await tester.tap(find.text('Rejas para cochera'));
     await tester.pumpAndSettle();
     expect(find.text('Detalle del proyecto'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Por definir'), 100);
     expect(find.text('Por definir'), findsOneWidget);
     await tester.scrollUntilVisible(
-      find.text('Revisar para publicar'),
+      find.text('Revisar solicitud'),
       150,
       scrollable: find.byType(Scrollable).first,
     );
-    await tester.tap(find.text('Revisar para publicar'));
+    await tester.tap(find.text('Revisar solicitud'));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
       find.text('Confirmar revisión'),
@@ -83,16 +108,25 @@ void main() {
           .onPressed,
       isNull,
     );
+    await tester.scrollUntilVisible(
+      find.text('Volver al proyecto'),
+      120,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.tap(find.text('Volver al proyecto'));
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Borrador local'), -150);
     expect(find.text('Borrador local'), findsOneWidget);
-    await tester.tap(find.text('Revisar para publicar'));
+    await tester.scrollUntilVisible(find.text('Revisar solicitud'), 150);
+    await tester.tap(find.text('Revisar solicitud'));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
       find.byType(CheckboxListTile),
       150,
       scrollable: find.byType(Scrollable).first,
     );
+    await tester.ensureVisible(find.byType(CheckboxListTile));
+    await tester.pumpAndSettle();
     await tester.tap(find.byType(CheckboxListTile));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
@@ -100,9 +134,15 @@ void main() {
       150,
       scrollable: find.byType(Scrollable).first,
     );
+    await tester.ensureVisible(find.text('Confirmar revisión'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Confirmar revisión'));
     await tester.pumpAndSettle();
-    expect(find.text('Listo para publicar'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Listo para enviar a revisión'),
+      -150,
+    );
+    expect(find.text('Listo para enviar a revisión'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('Editar borrador'),
       150,
@@ -110,10 +150,13 @@ void main() {
     );
     await tester.tap(find.text('Editar borrador'));
     await tester.pumpAndSettle();
+    await continueRequest(tester);
+    await continueRequest(tester);
     await tester.enterText(
       find.byKey(const Key('project_title')),
       'Rejas para la entrada',
     );
+    await continueRequest(tester);
     await tester.scrollUntilVisible(
       find.text('Guardar borrador'),
       180,
@@ -126,6 +169,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Guardar borrador'));
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Rejas para la entrada'), -150);
     expect(find.text('Rejas para la entrada'), findsOneWidget);
     expect(find.text('Borrador local'), findsOneWidget);
     await tester.pageBack();
