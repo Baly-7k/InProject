@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
 import '../main.dart';
+import '../client/client_area.dart';
 import '../profile.dart';
 import '../provider/provider_home_tab.dart';
 
@@ -403,7 +404,7 @@ class _CustomDashboardState extends State<CustomDashboard> {
           // -----------------------------------------------------------------
           // CONTENIDO
           // -----------------------------------------------------------------
-          body: _buildBody(currentData, currentRoles),
+          body: _buildBody(currentData, currentRoles, uid),
 
           // -----------------------------------------------------------------
           // NAVEGACIÓN INFERIOR
@@ -463,6 +464,7 @@ class _CustomDashboardState extends State<CustomDashboard> {
   Widget _buildBody(
     Map<String, dynamic> currentData,
     List<String> currentRoles,
+    String uid,
   ) {
     if (_isAdmin) {
       switch (_selectedIndex) {
@@ -498,9 +500,11 @@ class _CustomDashboardState extends State<CustomDashboard> {
     }
 
     // MODO CLIENTE
-    return _ClientSectionPlaceholder(
-      selectedIndex: _selectedIndex,
-      userData: currentData,
+    return ClientArea(
+      index: _selectedIndex,
+      userName: currentData['nombre']?.toString() ?? 'Usuario',
+      accountId: uid,
+      onNavigate: (index) => setState(() => _selectedIndex = index),
     );
   }
 }
@@ -552,37 +556,6 @@ class _ProviderSectionPlaceholder extends StatelessWidget {
               style: const TextStyle(color: Colors.grey),
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-// -----------------------------------------------------------------------------
-// SECCIÓN CLIENTE
-// -----------------------------------------------------------------------------
-
-class _ClientSectionPlaceholder extends StatelessWidget {
-  final int selectedIndex;
-  final Map<String, dynamic> userData;
-
-  const _ClientSectionPlaceholder({
-    required this.selectedIndex,
-    required this.userData,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final titles = ['Inicio', 'Mis Proyectos/Trabajos', 'Billetera', 'Ayuda'];
-
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Text(
-          'Bienvenido ${userData['nombre'] ?? 'Usuario'}'
-          '\n${titles[selectedIndex]}',
-          textAlign: TextAlign.center,
-          style: const TextStyle(fontSize: 18),
         ),
       ),
     );

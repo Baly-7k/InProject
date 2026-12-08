@@ -1,6 +1,8 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/material.dart';
 
 import '../panel/dashboard_views.dart';
+import 'client_projects.dart';
 import 'project_draft_store.dart';
 import 'project_draft_screens.dart';
 
@@ -24,6 +26,7 @@ class ClientArea extends StatefulWidget {
 
 class _ClientAreaState extends State<ClientArea> {
   ProjectDraftStore? _store;
+  ClientProjects? _projects;
   bool _failed = false;
   int _loadVersion = 0;
   @override
@@ -35,9 +38,11 @@ class _ClientAreaState extends State<ClientArea> {
   @override
   void didUpdateWidget(covariant ClientArea oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.accountId != widget.accountId) {
+    if (oldWidget.accountId != widget.accountId ||
+        oldWidget.showDemo != widget.showDemo) {
       _store?.dispose();
       _store = null;
+      _projects = null;
       _failed = false;
       _load();
     }
@@ -53,6 +58,10 @@ class _ClientAreaState extends State<ClientArea> {
       }
       setState(() {
         _store = store;
+        if (!widget.showDemo &&
+            Firebase.app().options.projectId == 'inproject-3593e') {
+          _projects = ClientProjects(widget.accountId);
+        }
         _failed = false;
       });
     } catch (_) {
@@ -99,6 +108,11 @@ class _ClientAreaState extends State<ClientArea> {
       );
     }
     if (_store == null) return const Center(child: CircularProgressIndicator());
-    return ProjectDraftList(store: _store!, showDemo: widget.showDemo);
+    return ProjectDraftList(
+      key: ValueKey(widget.accountId),
+      store: _store!,
+      projects: _projects,
+      showDemo: widget.showDemo,
+    );
   }
 }
