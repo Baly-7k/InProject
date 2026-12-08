@@ -1,0 +1,523 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // =====================================================
+    // 1. FUNCIONES GENERALES Y ROLES
+    // =====================================================
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return signedIn() && request.auth.uid == userId;
+    }
+
+    function userDocExists(uid) {
+      return exists(/databases/$(database)/documents/users/$(uid));
+    }
+
+    function currentUserData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function hasAdminRole() {
+      return signedIn()
+        && userDocExists(request.auth.uid)
+        && (
+          currentUserData().rol == 4
+          || currentUserData().rol == '4'
+          || (
+            currentUserData().roles is list
+            && currentUserData().roles.hasAny([
+              'admin',
+              'administrador'
+            ])
+          )
+        );
+    }
+
+    function isAdmin() {
+      return hasAdminRole();
+    }
+
+    function isModerator() {
+      return signedIn()
+        && userDocExists(request.auth.uid)
+        && currentUserData().roles is list
+        && currentUserData().roles.hasAny(['moderador']);
+    }
+
+    function isAdminOrModerator() {
+      return isAdmin() || isModerator();
+    }
+
+    // =====================================================
+    // 2. VALIDACIÓN DE ROLES PÚBLICOS Y PROPIOS
+    // =====================================================
+
+    function validPublicRoles(data) {
+      return data.roles is list
+        && data.roles.size() >= 1
+        && data.roles.size() <= 2
+        && data.roles.hasOnly(['cliente', 'proveedor'])
+        && (
+          (
+            data.roles.hasAny(['cliente'])
+            && data.rol == 1
+          )
+          ||
+          (
+            !data.roles.hasAny(['cliente'])
+            && data.roles.hasAny(['proveedor'])
+            && data.rol == 2
+          )
+        );
+    }
+
+    function validSelfRole(data) {
+      return data.keys().hasAll(['uid', 'rol', 'roles'])
+        && data.uid == request.auth.uid
+        && data.roles is list
+        && data.roles.size() == 1
+        && data.roles.hasOnly(['cliente', 'proveedor'])
+        && (
+          (
+            data.roles[0] == 'cliente'
+            && data.rol == 1
+          )
+          ||
+          (
+            data.roles[0] == 'proveedor'
+            && data.rol == 2
+          )
+        );
+    }
+
+    // =====================================================
+    // 3. VALIDACIÓN DE DOCUMENTOS DE USUARIO
+    // =====================================================
+
+    function validUserIdentity(userId) {
+      return request.resource.data.uid == userId
+        && (
+          !('uid' in resource.data)
+          || resource.data.uid == userId
+        );
+    }
+
+    function protectedWalletFieldsUnchanged() {
+      return !request.resource.data.diff(resource.data)
+        .affectedKeys()
+        .hasAny([
+          'walletBalanceCents',
+          'walletGuaranteeCents',
+          'walletPendingWithdrawalCents',
+          'walletTotalDepositedCents',
+          'walletTotalWithdrawnCents',
+          'walletUpdatedAt'
+        ]);
+    }
+
+    function allowedUserChanges() {
+      return request.resource.data.diff(resource.data)
+        .affectedKeys()
+        .hasOnly([
+          'nombre',
+          'apellidoPaterno',
+          'apellidoMaterno',
+          'telefono',
+          'fechaNacimiento',
+          'tipoDocumento',
+          'numeroDocumento',
+          'dni',
+          'email',
+          'imagen',
+          'documentos',
+          'roles',
+          'rol',
+          'rolNombre',
+          'cliente',
+          'proveedor',
+          'empresa',
+          'especialidades',
+          'updatedAt',
+          'updated_at'
+        ]);
+    }
+
+    function validRoleUpdate() {
+      return (
+        request.resource.data.roles == resource.data.roles
+        && request.resource.data.rol == resource.data.rol
+      ) || validPublicRoles(request.resource.data);
+    }
+
+    function canUpdateOwnProfile(userId) {
+      return isOwner(userId)
+        && validUserIdentity(userId)
+        && allowedUserChanges()
+        && validRoleUpdate()
+        && protectedWalletFieldsUnchanged();
+    }
+
+    function canAdminUpdateUser() {
+      return isAdmin()
+        && protectedWalletFieldsUnchanged();
+    }
+
+    // =====================================================
+    // 4. USUARIOS PRIVADOS
+    // =====================================================
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) || isAdminOrModerator();
+      allow list: if isAdminOrModerator();
+
+      allow create: if isOwner(userId)
+        && request.resource.data.uid == userId
+        && validSelfRole(request.resource.data)
+        && !request.resource.data.keys().hasAny([
+          'walletBalanceCents',
+          'walletGuaranteeCents',
+          'walletPendingWithdrawalCents'
+        ]);
+
+      // El usuario no puede alterar saldo, garantía ni retiros.
+      // El administrador tampoco modifica campos financieros desde el cliente.
+      // Los cambios financieros se realizan exclusivamente con Admin SDK.
+      allow update: if canUpdateOwnProfile(userId) || canAdminUpdateUser();
+      allow delete: if isAdmin();
+
+      // -------------------------------------------------
+      // 5. NOTIFICACIONES
+      // -------------------------------------------------
+
+      match /notifications/{notificationId} {
+        allow get, list: if isOwner(userId) || isAdmin();
+        allow create, update, delete: if false;
+      }
+
+      // -------------------------------------------------
+      // 6. HISTORIAL DE BILLETERA
+      // Se mantienen nombres compatibles con las versiones
+      // anteriores del proyecto.
+      // -------------------------------------------------
+
+      match /walletTransactions/{transactionId} {
+        allow get, list: if isOwner(userId) || isAdmin();
+        allow create, update, delete: if false;
+      }
+
+      match /wallet_transactions/{transactionId} {
+        allow get, list: if isOwner(userId) || isAdmin();
+        allow create, update, delete: if false;
+      }
+
+      match /transacciones/{transactionId} {
+        allow get, list: if isOwner(userId) || isAdmin();
+        allow create, update, delete: if false;
+      }
+
+      match /withdrawalRequests/{requestId} {
+        allow get, list: if isOwner(userId) || isAdmin();
+        allow create, update, delete: if false;
+      }
+
+      match /adRewards/{rewardDay} {
+        allow get, list: if isOwner(userId) || isAdmin();
+        allow create, update, delete: if false;
+      }
+    }
+
+    // =====================================================
+    // 7. PROYECTOS Y MODERACIÓN
+    // =====================================================
+
+    match /projects/{projectId} {
+      function ownsProject() {
+        return signedIn() && resource.data.clientId == request.auth.uid;
+      }
+
+      function isAssignedProvider() {
+        return signedIn() && resource.data.providerId == request.auth.uid;
+      }
+
+      function validCoverageScope(data) {
+        return data.coverageScope in [
+          'regional',
+          'departamental',
+          'nacional'
+        ];
+      }
+
+      function validProjectFields(data) {
+        return data.clientId is string
+          && data.title is string
+          && data.title.size() >= 5
+          && data.title.size() <= 80
+          && data.category is string
+          && data.category.size() > 0
+          && data.category.size() <= 120
+          && data.description is string
+          && data.description.size() >= 10
+          && data.description.size() <= 1500
+          && data.department is string
+          && data.province is string
+          && data.district is string
+          && validCoverageScope(data)
+          && data.specialties is list
+          && data.serviceMode in [
+            'visita_tecnica',
+            'cotizacion_online'
+          ]
+          && data.providerTypeTarget in [
+            'empresas',
+            'independientes'
+          ]
+          && data.status in [
+            'pending_review',
+            'published',
+            'rejected',
+            'cancelled',
+            'expired',
+            'completed'
+          ];
+      }
+
+      function validProjectCreate() {
+        let project = request.resource.data;
+        return project.keys().hasAll([
+          'clientId',
+          'title',
+          'category',
+          'description',
+          'department',
+          'province',
+          'district',
+          'coverageScope',
+          'specialties',
+          'serviceMode',
+          'providerTypeTarget',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ])
+          && project.clientId == request.auth.uid
+          && validProjectFields(project)
+          && project.status == 'pending_review'
+          && project.createdAt == request.time
+          && project.updatedAt == request.time
+          && (
+            !('budgetCents' in project)
+            || project.budgetCents == null
+            || (
+              project.budgetCents is int
+              && project.budgetCents > 0
+            )
+          );
+      }
+
+      function validOwnerProjectUpdate() {
+        return ownsProject()
+          && request.resource.data.clientId == resource.data.clientId
+          && request.resource.data.status == resource.data.status
+          && request.resource.data.diff(resource.data)
+            .affectedKeys()
+            .hasOnly([
+              'title',
+              'description',
+              'category',
+              'department',
+              'province',
+              'district',
+              'coverageScope',
+              'specialties',
+              'serviceMode',
+              'providerTypeTarget',
+              'budgetCents',
+              'publicLocation',
+              'updatedAt'
+            ])
+          && validProjectFields(request.resource.data);
+      }
+
+      // El cliente consulta los suyos; los proveedores consultan publicados
+      // y el proveedor asignado puede consultar su propio proyecto completado.
+      allow get: if signedIn()
+        && (
+          ownsProject()
+          || isAssignedProvider()
+          || isAdminOrModerator()
+          || resource.data.status == 'published'
+        );
+
+      allow list: if signedIn()
+        && (
+          isAdminOrModerator()
+          || resource.data.clientId == request.auth.uid
+          || resource.data.providerId == request.auth.uid
+          || resource.data.status == 'published'
+        );
+
+      allow create: if signedIn() && validProjectCreate();
+
+      // Publicar, rechazar y fijar expiresAt se hace únicamente desde
+      // moderateProject (Cloud Function con Admin SDK).
+      allow update: if validOwnerProjectUpdate() || isAdmin();
+      allow delete: if ownsProject() || isAdmin();
+
+      // -------------------------------------------------
+      // 8. POSTULACIONES DE PROVEEDORES
+      // -------------------------------------------------
+
+      match /applications/{providerId} {
+        function ownsApplication() {
+          return signedIn() && request.auth.uid == providerId;
+        }
+
+        function projectOwner() {
+          return signedIn()
+            && get(/databases/$(database)/documents/projects/$(projectId)).data.clientId == request.auth.uid;
+        }
+
+        function parentProjectIsPublished() {
+          return get(/databases/$(database)/documents/projects/$(projectId)).data.status == 'published';
+        }
+
+        allow get, list: if ownsApplication()
+          || projectOwner()
+          || isAdminOrModerator();
+
+        allow create: if ownsApplication()
+          && parentProjectIsPublished()
+          && request.resource.data.providerId == providerId
+          && request.resource.data.status == 'submitted'
+          && request.resource.data.keys().hasAll([
+            'providerId',
+            'status',
+            'providerSnapshot',
+            'createdAt'
+          ])
+          && request.resource.data.createdAt == request.time;
+
+        // La aceptación/rechazo la realiza el cliente propietario.
+        // El administrador también puede intervenir; moderación ordinaria
+        // se reserva para Cloud Functions/Admin SDK.
+        allow update: if (
+          projectOwner()
+          && resource.data.status == 'submitted'
+          && request.resource.data.status in ['accepted', 'rejected']
+          && request.resource.data.diff(resource.data)
+            .affectedKeys()
+            .hasOnly(['status', 'reviewedAt', 'updatedAt'])
+        ) || isAdmin();
+
+        allow delete: if isAdmin();
+      }
+    }
+
+    // =====================================================
+    // 9. PERFILES PÚBLICOS DE PROVEEDORES
+    // =====================================================
+
+    match /provider_profiles/{providerId} {
+      // No guardar DNI, pasaporte, antecedentes ni documentos privados aquí.
+      allow get, list: if signedIn();
+
+      allow create: if isOwner(providerId)
+        && request.resource.data.providerId == providerId
+        && request.resource.data.keys().hasOnly([
+          'providerId',
+          'displayName',
+          'photoURL',
+          'specialties',
+          'location',
+          'coverage',
+          'tariffs',
+          'portfolio',
+          'description',
+          'serviceModes',
+          'providerType',
+          'createdAt',
+          'updatedAt'
+        ]);
+
+      allow update: if (
+        isOwner(providerId)
+        && request.resource.data.providerId == providerId
+        && request.resource.data.diff(resource.data)
+          .affectedKeys()
+          .hasOnly([
+            'displayName',
+            'photoURL',
+            'specialties',
+            'location',
+            'coverage',
+            'tariffs',
+            'portfolio',
+            'description',
+            'serviceModes',
+            'providerType',
+            'updatedAt'
+          ])
+      ) || isAdmin();
+
+      allow delete: if isAdmin();
+
+      // Reseñas verificadas: solo backend/Admin SDK puede publicarlas.
+      match /reviews/{reviewId} {
+        allow get, list: if signedIn();
+        allow create, update, delete: if false;
+      }
+    }
+
+    // =====================================================
+    // 10. BILLETERA: RECARGAS, LIBRO MAYOR Y RETIROS
+    // =====================================================
+
+    match /walletTopups/{topupId} {
+      allow get, list: if (signedIn() && resource.data.uid == request.auth.uid)
+        || isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    match /walletTransactions/{transactionId} {
+      allow get, list: if (signedIn() && resource.data.uid == request.auth.uid)
+        || isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    match /walletLedger/{entryId} {
+      allow get, list: if (signedIn() && resource.data.uid == request.auth.uid)
+        || isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    match /walletWithdrawals/{withdrawalId} {
+      allow get, list: if (signedIn() && resource.data.uid == request.auth.uid)
+        || isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    // =====================================================
+    // 11. INTENCIONES DE PAGO
+    // =====================================================
+
+    match /payment_intents/{paymentId} {
+      allow get, list: if signedIn()
+        && resource.data.uid == request.auth.uid;
+      allow create, update, delete: if false;
+    }
+
+    // =====================================================
+    // 12. DENEGAR TODO LO NO DECLARADO
+    // =====================================================
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

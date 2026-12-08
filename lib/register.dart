@@ -1917,7 +1917,7 @@ class _RegisterScreenState extends State<RegisterScreen> with WidgetsBindingObse
             maxLength: _tipoDocumento == 'dni' ? 8 : 20,
             decoration: InputDecoration(
               labelText: 'Número de $_nombreDocumento',
-              hintText: _tipoDocumento == 'dni' ? '12345678' : 'N23518090',
+              hintText: _tipoDocumento == 'dni' ? '12345678' : 'N12345678',
               helperText: _tipoDocumento == 'dni'
                   ? 'Debe contener exactamente 8 dígitos'
                   : 'Entre 6 y 20 caracteres alfanuméricos',

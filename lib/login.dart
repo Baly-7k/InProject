@@ -1,33 +1,14 @@
+
 import 'package:material_ui/material_ui.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import 'package:country_picker/country_picker.dart';
+
 import 'register.dart';
+import 'admin/dashboard.dart';
 import 'widgets/custom_dashboard.dart';
 import 'main.dart';
-
-
-List<String> _loginRolesForDashboard(Map<String, dynamic> data) {
-  // El código numérico es la fuente de verdad si está presente.
-  final roleCode = data['rol'];
-  if (roleCode == 1 || roleCode == '1') return ['cliente'];
-  if (roleCode == 2 || roleCode == '2') return ['proveedor'];
-
-  final raw = data['roles'];
-  if (raw is List) {
-    final roles = raw.map((value) {
-      if (value == 1 || value == '1') return 'cliente';
-      if (value == 2 || value == '2') return 'proveedor';
-      return value.toString();
-    }).where((value) => value == 'cliente' || value == 'proveedor').toSet().toList();
-    return roles;
-  }
-  return [];
-}
-
-// -----------------------------------------------------------------------------
-// INPROJECT - PALETA VISUAL
-// -----------------------------------------------------------------------------
 
 const Color _inProjectNavy = Color(0xFF16345B);
 const Color _inProjectNavyDark = Color(0xFF102A4C);
@@ -47,45 +28,128 @@ class LoginScreen extends StatefulWidget {
 class _LoginScreenState extends State<LoginScreen> {
   final FirebaseAuth _auth = FirebaseAuth.instance;
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+
   final TextEditingController _phoneController = TextEditingController();
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
 
+  Country _selectedCountry = Country.parse('PE');
+
   bool _isLoading = false;
   bool _obscurePassword = true;
+
+  // ---------------------------------------------------------------------------
+  // ROLES
+  // ---------------------------------------------------------------------------
+
+  List<String> _rolesFromData(Map<String, dynamic> data) {
+    final code = data['rol'];
+
+    if (code == 4 || code == '4') {
+      return ['admin'];
+    }
+
+    final raw = data['roles'];
+    final roles = <String>[];
+
+    if (raw is List) {
+      for (final value in raw) {
+        String? role;
+
+        if (value == 1 || value == '1') {
+          role = 'cliente';
+        }
+
+        if (value == 2 || value == '2') {
+          role = 'proveedor';
+        }
+
+        if (value == 4 || value == '4') {
+          role = 'admin';
+        }
+
+        final text = value.toString().trim().toLowerCase();
+
+        if (text == 'admin' || text == 'administrador') {
+          role = 'admin';
+        }
+
+        if (text == 'cliente' || text == 'proveedor') {
+          role = text;
+        }
+
+        if (role != null && !roles.contains(role)) {
+          roles.add(role);
+        }
+      }
+    }
+
+    if (roles.contains('admin')) {
+      return ['admin'];
+    }
+
+    if (roles.isEmpty) {
+      if (code == 1 || code == '1') {
+        roles.add('cliente');
+      }
+
+      if (code == 2 || code == '2') {
+        roles.add('proveedor');
+      }
+    }
+
+    return roles;
+  }
+
+  // ---------------------------------------------------------------------------
+  // INICIO DE SESIÓN CON CORREO Y CONTRASEÑA
+  // ---------------------------------------------------------------------------
 
   Future<void> _signInWithEmailPassword() async {
     final email = _emailController.text.trim();
     final password = _passwordController.text;
+
     if (email.isEmpty || password.isEmpty) {
       _showError('Ingresa tu correo y contraseña.');
       return;
     }
 
     setState(() => _isLoading = true);
+
     try {
       final credential = await _auth.signInWithEmailAndPassword(
         email: email,
         password: password,
       );
+
       final user = credential.user;
-      if (user == null) throw Exception('Firebase no devolvió el usuario.');
+
+      if (user == null) {
+        throw Exception('Firebase no devolvió el usuario.');
+      }
+
       await _resolveAndNavigate(user);
     } on FirebaseAuthException catch (e) {
-      final message = e.code == 'user-not-found' || e.code == 'wrong-password' || e.code == 'invalid-credential'
+      final message =
+          e.code == 'user-not-found' ||
+              e.code == 'wrong-password' ||
+              e.code == 'invalid-credential'
           ? 'Correo o contraseña incorrectos.'
           : 'Error de acceso [${e.code}]: ${e.message}';
+
       _showError(message);
     } catch (e) {
       _showError('No se pudo iniciar sesión: $e');
     } finally {
-      if (mounted) setState(() => _isLoading = false);
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
     }
   }
 
-  // ============================================================
-  // GOOGLE SIGN-IN
-  // ============================================================
+  // ---------------------------------------------------------------------------
+  // INICIO DE SESIÓN CON GOOGLE
+  // ---------------------------------------------------------------------------
 
   Future<void> _signInWithGoogle() async {
     setState(() => _isLoading = true);
@@ -109,58 +173,140 @@ class _LoginScreenState extends State<LoginScreen> {
         idToken: googleAuth.idToken,
       );
 
-      UserCredential userCredential =
-          await _auth.signInWithCredential(credential);
+      final userCredential = await _auth.signInWithCredential(credential);
 
-      await _resolveAndNavigate(userCredential.user!);
+      final user = userCredential.user;
+
+      if (user == null) {
+        throw Exception('Firebase no devolvió el usuario.');
+      }
+
+      await _resolveAndNavigate(user);
+    } on FirebaseAuthException catch (e) {
+      _showError('Error de Google [${e.code}]: ${e.message}');
     } catch (e) {
       _showError('Error al iniciar con Google: $e');
     } finally {
-      if (mounted) setState(() => _isLoading = false);
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
     }
   }
 
-  // ============================================================
-  // SMS — LÓGICA ORIGINAL INTACTA
-  // ============================================================
+  // ---------------------------------------------------------------------------
+  // SELECCIÓN DE PAÍS
+  // ---------------------------------------------------------------------------
+
+  
+void _selectCountry() {
+  showCountryPicker(
+    context: context,
+    showPhoneCode: true,
+    showSearch: true,
+    countryListTheme: CountryListThemeData(
+      backgroundColor: _inProjectWhite,
+      textStyle: const TextStyle(
+        color: _inProjectText,
+      ),
+      borderRadius: const BorderRadius.vertical(
+        top: Radius.circular(22),
+      ),
+    ),
+    onSelect: (Country country) {
+      setState(() {
+        _selectedCountry = country;
+      });
+    },
+  );
+}
+
+
+  // ---------------------------------------------------------------------------
+  // ENVÍO DE CÓDIGO SMS
+  // ---------------------------------------------------------------------------
 
   Future<void> _sendCode() async {
-    if (_phoneController.text.isEmpty) {
-      _showError('Ingresa un número de teléfono');
+    final phone = _phoneController.text.trim().replaceAll(
+      RegExp(r'[\s()-]'),
+      '',
+    );
+
+    if (phone.isEmpty) {
+      _showError('Ingresa un número de teléfono.');
+      return;
+    }
+
+    if (phone.startsWith('+')) {
+      _showError(
+        'Ingresa el número sin prefijo; selecciona el país.',
+      );
       return;
     }
 
     setState(() => _isLoading = true);
 
     try {
+      final fullPhone = '+${_selectedCountry.phoneCode}$phone';
+
       await _auth.verifyPhoneNumber(
-        phoneNumber: '+51${_phoneController.text.trim()}',
+        phoneNumber: fullPhone,
+
         verificationCompleted: (PhoneAuthCredential credential) async {
-          UserCredential userCredential =
-              await _auth.signInWithCredential(credential);
+          try {
+            final userCredential =
+                await _auth.signInWithCredential(credential);
 
-          await _resolveAndNavigate(userCredential.user!);
+            final user = userCredential.user;
+
+            if (user != null) {
+              await _resolveAndNavigate(user);
+            }
+          } catch (e) {
+            _showError(
+              'No se pudo completar la verificación: $e',
+            );
+          } finally {
+            if (mounted) {
+              setState(() => _isLoading = false);
+            }
+          }
         },
+
         verificationFailed: (FirebaseAuthException e) {
-          _showError('Error de verificación: ${e.message}');
+          _showError(
+            'Error de verificación [${e.code}]: ${e.message}',
+          );
 
-          if (mounted) setState(() => _isLoading = false);
+          if (mounted) {
+            setState(() => _isLoading = false);
+          }
         },
+
         codeSent: (String verificationId, int? resendToken) {
-          if (mounted) setState(() => _isLoading = false);
+          if (mounted) {
+            setState(() => _isLoading = false);
+          }
+
           _showCodeDialog(verificationId);
         },
+
         codeAutoRetrievalTimeout: (String verificationId) {},
       );
     } catch (e) {
       _showError('Error al enviar SMS: $e');
 
-      if (mounted) setState(() => _isLoading = false);
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
     }
   }
 
+  // ---------------------------------------------------------------------------
+  // DIÁLOGO DE VERIFICACIÓN SMS
+  // ---------------------------------------------------------------------------
+
   void _showCodeDialog(String verificationId) {
-    final TextEditingController codeController = TextEditingController();
+    final codeController = TextEditingController();
 
     showDialog(
       context: context,
@@ -200,8 +346,6 @@ class _LoginScreenState extends State<LoginScreen> {
             onPressed: () {
               Navigator.pop(dialogContext);
               codeController.dispose();
-
-              if (mounted) setState(() => _isLoading = false);
             },
             child: const Text(
               'Cancelar',
@@ -219,25 +363,39 @@ class _LoginScreenState extends State<LoginScreen> {
               if (code.isEmpty) return;
 
               Navigator.pop(dialogContext);
-              setState(() => _isLoading = true);
+
+              if (mounted) {
+                setState(() => _isLoading = true);
+              }
 
               try {
-                PhoneAuthCredential credential =
-                    PhoneAuthProvider.credential(
+                final credential = PhoneAuthProvider.credential(
                   verificationId: verificationId,
                   smsCode: code,
                 );
 
-                UserCredential userCredential =
+                final userCredential =
                     await _auth.signInWithCredential(credential);
 
-                await _resolveAndNavigate(userCredential.user!);
+                final user = userCredential.user;
+
+                if (user != null) {
+                  await _resolveAndNavigate(user);
+                }
+              } on FirebaseAuthException catch (e) {
+                _showError(
+                  'Código incorrecto o vencido: ${e.message}',
+                );
               } catch (e) {
-                _showError('Código incorrecto');
+                _showError(
+                  'No se pudo verificar el código: $e',
+                );
               } finally {
                 codeController.dispose();
 
-                if (mounted) setState(() => _isLoading = false);
+                if (mounted) {
+                  setState(() => _isLoading = false);
+                }
               }
             },
             child: const Text('Verificar'),
@@ -247,23 +405,23 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  // ============================================================
-  // RESOLUCIÓN DE USUARIO — ANTI-MEZCLA DE CREDENCIALES
-  // ============================================================
+  // ---------------------------------------------------------------------------
+  // RESOLUCIÓN DEL USUARIO POR UID
+  // ---------------------------------------------------------------------------
 
   Future<void> _resolveAndNavigate(User user) async {
-    // 1) ¿Existe doc con este UID?
-    DocumentSnapshot userDoc =
-        await _firestore.collection('users').doc(user.uid).get();
+    final userDoc = await _firestore
+        .collection('users')
+        .doc(user.uid)
+        .get();
 
     if (userDoc.exists) {
-      await _promptPasswordAndNavigate(userDoc);
+      _navigateToDashboard(userDoc);
       return;
     }
 
-    // Google y teléfono deben estar vinculados al mismo UID. No se buscan
-    // perfiles mediante consultas globales por correo/teléfono.
     if (!mounted) return;
+
     Navigator.pushReplacement(
       context,
       MaterialPageRoute(
@@ -272,44 +430,59 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  Future<void> _promptPasswordAndNavigate(DocumentSnapshot userDoc) async {
-    // La autenticación ya fue verificada por Firebase y el documento se buscó
-    // por el mismo UID. No se fusionan cuentas ni se comparan correos/teléfonos.
-    _navigateToDashboard(userDoc);
-  }
+  // ---------------------------------------------------------------------------
+  // NAVEGACIÓN AL DASHBOARD
+  // ---------------------------------------------------------------------------
 
-  void _navigateToDashboard(DocumentSnapshot doc) {
-    Map<String, dynamic> data = doc.data() as Map<String, dynamic>;
-    List<String> roles = _loginRolesForDashboard(data);
+  void _navigateToDashboard(DocumentSnapshot userDoc) {
+    final data =
+        userDoc.data() as Map<String, dynamic>? ?? <String, dynamic>{};
 
-    if (roles.isNotEmpty && mounted) {
-      Navigator.pushReplacement(
+    final roles = _rolesFromData(data);
+
+    if (!mounted) return;
+
+    if (roles.contains('admin')) {
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(builder: (_) => const AdminDashboard()),
+        (route) => false,
+      );
+      return;
+    }
+
+    if (roles.isNotEmpty) {
+      Navigator.pushAndRemoveUntil(
         context,
         MaterialPageRoute(
           builder: (_) => CustomDashboard(
-            initialRole: roles.first.toString(),
+            initialRole: roles.first,
             userRoles: roles,
             userData: data,
           ),
         ),
+        (route) => false,
       );
-    } else if (mounted) {
-      // Sin roles → completar registro.
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(
-          builder: (_) => RegisterScreen(existingUser: _auth.currentUser),
-        ),
-      );
+
+      return;
     }
+
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(
+        builder: (_) => RegisterScreen(
+          existingUser: _auth.currentUser,
+        ),
+      ),
+    );
   }
 
-  // ============================================================
+  // ---------------------------------------------------------------------------
   // RECUPERAR CONTRASEÑA
-  // ============================================================
+  // ---------------------------------------------------------------------------
 
   void _showForgotPasswordDialog() {
-    final TextEditingController emailController = TextEditingController();
+    final emailController = TextEditingController();
 
     showDialog(
       context: context,
@@ -358,30 +531,32 @@ class _LoginScreenState extends State<LoginScreen> {
               foregroundColor: _inProjectWhite,
             ),
             onPressed: () async {
-              if (emailController.text.isNotEmpty) {
-                try {
-                  await _auth.sendPasswordResetEmail(
-                    email: emailController.text.trim(),
-                  );
+              if (emailController.text.trim().isEmpty) return;
 
-                  if (!mounted) return;
+              try {
+                await _auth.sendPasswordResetEmail(
+                  email: emailController.text.trim(),
+                );
 
-                  Navigator.pop(dialogContext);
-                  emailController.dispose();
+                if (!mounted) return;
 
+                Navigator.pop(dialogContext);
+                emailController.dispose();
+
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text(
+                      'Correo enviado. Revisa tu bandeja.',
+                    ),
+                  ),
+                );
+              } catch (e) {
+                if (mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text(
-                        'Correo enviado. Revisa tu bandeja.',
-                      ),
+                    SnackBar(
+                      content: Text('Error: $e'),
                     ),
                   );
-                } catch (e) {
-                  if (mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('Error: $e')),
-                    );
-                  }
                 }
               }
             },
@@ -392,32 +567,41 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
+  // ---------------------------------------------------------------------------
+  // MOSTRAR ERRORES
+  // ---------------------------------------------------------------------------
+
   void _showError(String message) {
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(message),
-          behavior: SnackBarBehavior.floating,
-          backgroundColor: _inProjectNavyDark,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: _inProjectNavyDark,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
         ),
-      );
-    }
+      ),
+    );
   }
+
+  // ---------------------------------------------------------------------------
+  // DISPOSE
+  // ---------------------------------------------------------------------------
 
   @override
   void dispose() {
     _phoneController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
+
     super.dispose();
   }
 
-  // ============================================================
+  // ---------------------------------------------------------------------------
   // BUILD
-  // ============================================================
+  // ---------------------------------------------------------------------------
 
   @override
   Widget build(BuildContext context) {
@@ -439,7 +623,9 @@ class _LoginScreenState extends State<LoginScreen> {
           icon: const Icon(Icons.arrow_back_rounded),
           onPressed: () => Navigator.pushAndRemoveUntil(
             context,
-            MaterialPageRoute(builder: (_) => const WelcomeScreen()),
+            MaterialPageRoute(
+              builder: (_) => const WelcomeScreen(),
+            ),
             (route) => false,
           ),
         ),
@@ -456,7 +642,6 @@ class _LoginScreenState extends State<LoginScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // Encabezado de la pantalla.
                     const Text(
                       '¡Qué bueno tenerte de vuelta!',
                       style: TextStyle(
@@ -477,8 +662,6 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                     ),
                     const SizedBox(height: 24),
-
-                    // Franja informativa.
                     Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 16,
@@ -511,8 +694,6 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                     ),
                     const SizedBox(height: 25),
-
-                    // Tarjeta de acceso.
                     Container(
                       padding: const EdgeInsets.all(20),
                       decoration: BoxDecoration(
@@ -523,8 +704,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                         boxShadow: [
                           BoxShadow(
-                            // ignore: deprecated_member_use
-                            color: _inProjectNavy.withOpacity(0.055),
+                            color: _inProjectNavy.withValues(alpha: 0.055),
                             blurRadius: 18,
                             offset: const Offset(0, 6),
                           ),
@@ -542,7 +722,6 @@ class _LoginScreenState extends State<LoginScreen> {
                             ),
                           ),
                           const SizedBox(height: 17),
-
                           TextField(
                             controller: _emailController,
                             keyboardType: TextInputType.emailAddress,
@@ -559,21 +738,33 @@ class _LoginScreenState extends State<LoginScreen> {
                               labelText: 'Contraseña',
                               prefixIcon: const Icon(Icons.lock_outline),
                               suffixIcon: IconButton(
-                                onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
-                                icon: Icon(_obscurePassword ? Icons.visibility : Icons.visibility_off),
+                                onPressed: () {
+                                  setState(() {
+                                    _obscurePassword = !_obscurePassword;
+                                  });
+                                },
+                                icon: Icon(
+                                  _obscurePassword
+                                      ? Icons.visibility
+                                      : Icons.visibility_off,
+                                ),
                               ),
                             ),
                           ),
                           const SizedBox(height: 14),
                           ElevatedButton(
-                            onPressed: _isLoading ? null : _signInWithEmailPassword,
-                            child: const Text('Iniciar sesión con correo'),
+                            onPressed: _isLoading
+                                ? null
+                                : _signInWithEmailPassword,
+                            child: const Text(
+                              'Iniciar sesión con correo',
+                            ),
                           ),
                           const SizedBox(height: 18),
-
-                          // Acceso mediante Google.
                           OutlinedButton.icon(
-                            onPressed: _isLoading ? null : _signInWithGoogle,
+                            onPressed: _isLoading
+                                ? null
+                                : _signInWithGoogle,
                             icon: const Icon(
                               Icons.g_mobiledata_rounded,
                               size: 30,
@@ -595,8 +786,6 @@ class _LoginScreenState extends State<LoginScreen> {
                             ),
                           ),
                           const SizedBox(height: 23),
-
-                          // Separador.
                           Row(
                             children: [
                               const Expanded(
@@ -628,7 +817,6 @@ class _LoginScreenState extends State<LoginScreen> {
                             ],
                           ),
                           const SizedBox(height: 22),
-
                           const Text(
                             'Número de teléfono',
                             style: TextStyle(
@@ -638,73 +826,90 @@ class _LoginScreenState extends State<LoginScreen> {
                             ),
                           ),
                           const SizedBox(height: 9),
-
-                          // Campo de teléfono con prefijo de Perú.
-                          TextField(
-                            controller: _phoneController,
-                            keyboardType: TextInputType.phone,
-                            maxLength: 9,
-                            decoration: InputDecoration(
-                              prefixIcon: const Padding(
-                                padding: EdgeInsets.only(left: 15, right: 10),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              InkWell(
+                                onTap: _selectCountry,
+                                borderRadius: BorderRadius.circular(15),
+                                child: Container(
+                                  height: 56,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: _inProjectBackground,
+                                    borderRadius: BorderRadius.circular(15),
+                                    border: Border.all(
+                                      color: const Color(0xFFE5E9F0),
+                                    ),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        _selectedCountry.flagEmoji,
+                                        style: const TextStyle(fontSize: 21),
+                                      ),
+                                      const SizedBox(width: 7),
+                                      Text(
+                                        '+${_selectedCountry.phoneCode}',
+                                        style: const TextStyle(
+                                          color: _inProjectNavy,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 4),
+                                      const Icon(
+                                        Icons.arrow_drop_down,
+                                        color: _inProjectMuted,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 9),
+                              Expanded(
+                                child: TextField(
+                                  controller: _phoneController,
+                                  keyboardType: TextInputType.phone,
+                                  decoration: InputDecoration(
+                                    hintText: 'Número de teléfono',
+                                    prefixIcon: const Icon(
                                       Icons.phone_iphone_rounded,
                                       color: _inProjectMuted,
                                       size: 21,
                                     ),
-                                    SizedBox(width: 9),
-                                    Text(
-                                      '+51',
-                                      style: TextStyle(
+                                    filled: true,
+                                    fillColor: _inProjectBackground,
+                                    contentPadding:
+                                        const EdgeInsets.symmetric(
+                                      horizontal: 14,
+                                      vertical: 17,
+                                    ),
+                                    border: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(15),
+                                      borderSide: BorderSide.none,
+                                    ),
+                                    enabledBorder: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(15),
+                                      borderSide: const BorderSide(
+                                        color: Color(0xFFE5E9F0),
+                                      ),
+                                    ),
+                                    focusedBorder: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(15),
+                                      borderSide: const BorderSide(
                                         color: _inProjectNavy,
-                                        fontWeight: FontWeight.w700,
+                                        width: 1.5,
                                       ),
                                     ),
-                                    SizedBox(width: 10),
-                                    SizedBox(
-                                      height: 24,
-                                      child: VerticalDivider(
-                                        color: Color(0xFFDCE2EA),
-                                        width: 1,
-                                        thickness: 1,
-                                      ),
-                                    ),
-                                  ],
+                                  ),
                                 ),
                               ),
-                              hintText: '987 654 321',
-                              counterText: '',
-                              filled: true,
-                              fillColor: _inProjectBackground,
-                              contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 14,
-                                vertical: 17,
-                              ),
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(15),
-                                borderSide: BorderSide.none,
-                              ),
-                              enabledBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(15),
-                                borderSide: const BorderSide(
-                                  color: Color(0xFFE5E9F0),
-                                ),
-                              ),
-                              focusedBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(15),
-                                borderSide: const BorderSide(
-                                  color: _inProjectNavy,
-                                  width: 1.5,
-                                ),
-                              ),
-                            ),
+                            ],
                           ),
                           const SizedBox(height: 17),
-
-                          // Enviar código SMS.
                           ElevatedButton(
                             onPressed: _isLoading ? null : _sendCode,
                             style: ElevatedButton.styleFrom(
@@ -743,8 +948,6 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                     ),
                     const SizedBox(height: 18),
-
-                    // Recuperación de contraseña.
                     Center(
                       child: TextButton(
                         onPressed: _showForgotPasswordDialog,
