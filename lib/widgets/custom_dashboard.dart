@@ -1,11 +1,12 @@
-import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:google_sign_in/google_sign_in.dart';
-import '../main.dart'; // Importamos main para acceder a WelcomeScreen
-import '../profile.dart';
+
+import '../main.dart';
 import '../client/client_area.dart';
+import '../profile.dart';
+import '../provider/provider_home_tab.dart';
 
 class CustomDashboard extends StatefulWidget {
   final String initialRole;
@@ -27,51 +28,193 @@ class _CustomDashboardState extends State<CustomDashboard> {
   late String _currentRole;
   int _selectedIndex = 0;
 
+  bool get _isAdmin => _currentRole == 'admin';
+
   @override
   void initState() {
     super.initState();
     _currentRole = widget.initialRole;
   }
 
+  // ---------------------------------------------------------------------------
+  // CERRAR SESIÓN
+  // ---------------------------------------------------------------------------
+
   Future<void> _logout() async {
     await FirebaseAuth.instance.signOut();
-    // ignore: empty_catches
-    try { await GoogleSignIn.instance.signOut(); } catch (e) {}
-    if (mounted) {
-      // CORRECCIÓN: Al cerrar sesión, vamos directo a WelcomeScreen
-      Navigator.pushAndRemoveUntil(
-        context, 
-        MaterialPageRoute(builder: (_) => const WelcomeScreen()), 
-        (route) => false
-      );
+
+    try {
+      await GoogleSignIn.instance.signOut();
+    } catch (e, stackTrace) {
+      debugPrint('Error al cerrar sesión de Google: $e');
+      debugPrintStack(stackTrace: stackTrace);
     }
+
+    if (!mounted) return;
+
+    Navigator.pushAndRemoveUntil(
+      context,
+      MaterialPageRoute(builder: (_) => const WelcomeScreen()),
+      (route) => false,
+    );
   }
 
+  // ---------------------------------------------------------------------------
+  // CAMBIAR ENTRE CLIENTE Y PROVEEDOR
+  // ---------------------------------------------------------------------------
+
   void _changeRole(String newRole) {
+    if (newRole != 'cliente' && newRole != 'proveedor') {
+      return;
+    }
+
+    final roles = _normalizedRoles(widget.userData);
+
+    if (!roles.contains(newRole)) {
+      return;
+    }
+
     setState(() {
       _currentRole = newRole;
+      _selectedIndex = 0;
     });
   }
 
+  // ---------------------------------------------------------------------------
+  // NORMALIZAR ROLES
+  // ---------------------------------------------------------------------------
+
+  List<String> _normalizedRoles(Map<String, dynamic> data) {
+    final roleCode = data['rol'];
+
+    if (roleCode == 4 || roleCode == '4') {
+      return ['admin'];
+    }
+
+    final raw = data['roles'];
+    final result = <String>[];
+
+    if (raw is List) {
+      for (final item in raw) {
+        String? role;
+
+        if (item == 1 || item == '1') {
+          role = 'cliente';
+        }
+
+        if (item == 2 || item == '2') {
+          role = 'proveedor';
+        }
+
+        if (item == 4 || item == '4') {
+          role = 'admin';
+        }
+
+        final text = item.toString().trim().toLowerCase();
+
+        if (text == 'admin' || text == 'administrador') {
+          role = 'admin';
+        }
+
+        if (text == 'cliente' || text == 'proveedor') {
+          role = text;
+        }
+
+        if (role != null && !result.contains(role)) {
+          result.add(role);
+        }
+      }
+    }
+
+    if (result.contains('admin')) {
+      return ['admin'];
+    }
+
+    if (result.isEmpty) {
+      if (roleCode == 1 || roleCode == '1') {
+        result.add('cliente');
+      }
+
+      if (roleCode == 2 || roleCode == '2') {
+        result.add('proveedor');
+      }
+    }
+
+    return result;
+  }
+
+  // ---------------------------------------------------------------------------
+  // BUILD PRINCIPAL
+  // ---------------------------------------------------------------------------
+
   @override
   Widget build(BuildContext context) {
-    return StreamBuilder<DocumentSnapshot>(
-      stream: FirebaseFirestore.instance.collection('users').doc(FirebaseAuth.instance.currentUser?.uid).snapshots(),
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+
+    if (uid == null) {
+      return const WelcomeScreen();
+    }
+
+    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+      stream: FirebaseFirestore.instance
+          .collection('users')
+          .doc(uid)
+          .snapshots(),
       builder: (context, snapshot) {
-        if (!snapshot.hasData) {
-          return const Scaffold(body: Center(child: CircularProgressIndicator()));
+        if (snapshot.connectionState == ConnectionState.waiting &&
+            !snapshot.hasData) {
+          return const Scaffold(
+            body: Center(child: CircularProgressIndicator()),
+          );
         }
 
-        Map<String, dynamic> currentData = snapshot.data!.data() as Map<String, dynamic>? ?? widget.userData;
-        List<dynamic> currentRoles = currentData['roles'] ?? widget.userRoles;
-
-        ImageProvider? profileImage;
-        if (currentData['imagen'] != null && currentData['imagen'].toString().isNotEmpty) {
-          // ignore: empty_catches
-          try { profileImage = MemoryImage(base64Decode(currentData['imagen'])); } catch (e) {}
+        if (snapshot.hasError) {
+          return Scaffold(
+            body: Center(
+              child: Text('Error al cargar perfil: ${snapshot.error}'),
+            ),
+          );
         }
 
-        String userName = currentData['nombre'] ?? 'Usuario';
+        final currentData = snapshot.data?.data() ?? widget.userData;
+
+        final currentRoles = _normalizedRoles(currentData);
+
+        // El administrador tiene prioridad.
+        if (currentRoles.contains('admin') && _currentRole != 'admin') {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) {
+              setState(() {
+                _currentRole = 'admin';
+                _selectedIndex = 0;
+              });
+            }
+          });
+        }
+
+        // Si el rol actual ya no existe, cambiar a uno válido.
+        if (!currentRoles.contains(_currentRole) && currentRoles.isNotEmpty) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) {
+              setState(() {
+                _currentRole = currentRoles.first;
+                _selectedIndex = 0;
+              });
+            }
+          });
+        }
+
+        final imageUrl = currentData['imagen']?.toString() ?? '';
+
+        final ImageProvider? profileImage = imageUrl.startsWith('https://')
+            ? NetworkImage(imageUrl)
+            : null;
+
+        final userName = currentData['nombre']?.toString() ?? 'Usuario';
+
+        final displayedRole = currentRoles.contains('admin')
+            ? 'admin'
+            : _currentRole;
 
         return Scaffold(
           appBar: AppBar(
@@ -82,14 +225,29 @@ class _CustomDashboardState extends State<CustomDashboard> {
                   radius: 18,
                   backgroundImage: profileImage,
                   backgroundColor: Colors.white,
-                  child: profileImage == null ? const Icon(Icons.person, color: Colors.grey) : null,
+                  child: profileImage == null
+                      ? const Icon(Icons.person, color: Colors.grey)
+                      : null,
                 ),
                 const SizedBox(width: 10),
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(userName, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white)),
-                    Text(_currentRole.toUpperCase(), style: const TextStyle(fontSize: 12, color: Colors.white70)),
+                    Text(
+                      userName,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white,
+                      ),
+                    ),
+                    Text(
+                      displayedRole.toUpperCase(),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: Colors.white70,
+                      ),
+                    ),
                   ],
                 ),
               ],
@@ -98,95 +256,463 @@ class _CustomDashboardState extends State<CustomDashboard> {
               PopupMenuButton<String>(
                 icon: const Icon(Icons.more_vert, color: Colors.white),
                 onSelected: (value) {
-                  if (value == 'logout') _logout();
-                  if (value.startsWith('rol_')) _changeRole(value.replaceFirst('rol_', ''));
+                  if (value == 'logout') {
+                    _logout();
+                  }
+
+                  if (value.startsWith('rol_')) {
+                    _changeRole(value.replaceFirst('rol_', ''));
+                  }
                 },
-                itemBuilder: (BuildContext context) {
-                  List<PopupMenuEntry<String>> menuItems = [];
-                  
-                  for (String role in currentRoles) {
-                    if (role != _currentRole) {
-                      String rolCapitalizado = role[0].toUpperCase() + role.substring(1);
-                      menuItems.add(PopupMenuItem(value: 'rol_$role', child: Text('Cambiar a $rolCapitalizado')));
+                itemBuilder: (context) {
+                  final items = <PopupMenuEntry<String>>[];
+
+                  // Cambiar de modalidad.
+                  if (!_isAdmin && !currentRoles.contains('admin')) {
+                    for (final role in currentRoles) {
+                      if (role != _currentRole &&
+                          (role == 'cliente' || role == 'proveedor')) {
+                        final capitalized =
+                            role[0].toUpperCase() + role.substring(1);
+
+                        items.add(
+                          PopupMenuItem(
+                            value: 'rol_$role',
+                            child: Text('Cambiar a $capitalized'),
+                          ),
+                        );
+                      }
                     }
                   }
-                  if (menuItems.isNotEmpty) menuItems.add(const PopupMenuDivider());
-                  
-                  menuItems.add(const PopupMenuItem(value: 'logout', child: Text('Cerrar Sesión', style: TextStyle(color: Colors.red))));
-                  return menuItems;
+
+                  if (items.isNotEmpty) {
+                    items.add(const PopupMenuDivider());
+                  }
+
+                  items.add(
+                    const PopupMenuItem(
+                      value: 'logout',
+                      child: Text(
+                        'Cerrar Sesión',
+                        style: TextStyle(color: Colors.red),
+                      ),
+                    ),
+                  );
+
+                  return items;
                 },
               ),
             ],
           ),
+
+          // -----------------------------------------------------------------
+          // MENÚ LATERAL
+          // -----------------------------------------------------------------
           drawer: Drawer(
             child: ListView(
               padding: EdgeInsets.zero,
               children: [
                 UserAccountsDrawerHeader(
-                  accountName: Text(userName, style: const TextStyle(fontWeight: FontWeight.bold)),
-                  accountEmail: Text(currentData['email'] ?? ''),
+                  accountName: Text(
+                    userName,
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  accountEmail: Text(currentData['email']?.toString() ?? ''),
                   currentAccountPicture: CircleAvatar(
                     backgroundImage: profileImage,
                     backgroundColor: Colors.white,
-                    child: profileImage == null ? const Icon(Icons.person, size: 40, color: Colors.grey) : null,
+                    child: profileImage == null
+                        ? const Icon(Icons.person, size: 40, color: Colors.grey)
+                        : null,
                   ),
                   decoration: const BoxDecoration(color: Color(0xFFF5A623)),
                 ),
-                ListTile(
-                  leading: const Icon(Icons.dashboard),
-                  title: const Text('Inicio'),
-                  selected: _selectedIndex == 0,
-                  onTap: () { setState(() => _selectedIndex = 0); Navigator.pop(context); },
-                ),
-                ListTile(
-                  leading: const Icon(Icons.work),
-                  title: const Text('Mis Proyectos/Trabajos'),
-                  selected: _selectedIndex == 1,
-                  onTap: () { setState(() => _selectedIndex = 1); Navigator.pop(context); },
-                ),
+
+                if (_isAdmin) ...[
+                  ListTile(
+                    leading: const Icon(Icons.admin_panel_settings),
+                    title: const Text('Panel de administración'),
+                    selected: _selectedIndex == 0,
+                    onTap: () {
+                      setState(() => _selectedIndex = 0);
+                      Navigator.pop(context);
+                    },
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.people_alt_outlined),
+                    title: const Text('Usuarios'),
+                    selected: _selectedIndex == 1,
+                    onTap: () {
+                      setState(() => _selectedIndex = 1);
+                      Navigator.pop(context);
+                    },
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.work_outline),
+                    title: const Text('Proyectos'),
+                    selected: _selectedIndex == 2,
+                    onTap: () {
+                      setState(() => _selectedIndex = 2);
+                      Navigator.pop(context);
+                    },
+                  ),
+                ] else ...[
+                  ListTile(
+                    leading: const Icon(Icons.dashboard),
+                    title: const Text('Inicio'),
+                    selected: _selectedIndex == 0,
+                    onTap: () {
+                      setState(() => _selectedIndex = 0);
+                      Navigator.pop(context);
+                    },
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.work),
+                    title: const Text('Mis Proyectos/Trabajos'),
+                    selected: _selectedIndex == 1,
+                    onTap: () {
+                      setState(() => _selectedIndex = 1);
+                      Navigator.pop(context);
+                    },
+                  ),
+                ],
+
                 const Divider(),
+
                 ListTile(
                   leading: const Icon(Icons.person),
                   title: const Text('Mi Perfil'),
                   onTap: () {
                     Navigator.pop(context);
+
                     Future.delayed(const Duration(milliseconds: 100), () {
-                      if (mounted) Navigator.push(context, MaterialPageRoute(builder: (_) => const ProfileScreen()));
+                      if (!mounted) return;
+
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const ProfileScreen(),
+                        ),
+                      );
                     });
                   },
                 ),
               ],
             ),
           ),
-          body: _buildBody(currentData),
+
+          // -----------------------------------------------------------------
+          // CONTENIDO
+          // -----------------------------------------------------------------
+          body: _buildBody(currentData, currentRoles, uid),
+
+          // -----------------------------------------------------------------
+          // NAVEGACIÓN INFERIOR
+          // -----------------------------------------------------------------
           bottomNavigationBar: BottomNavigationBar(
-            currentIndex: _selectedIndex,
-            onTap: (index) => setState(() => _selectedIndex = index),
+            currentIndex: _selectedIndex.clamp(0, _isAdmin ? 2 : 3),
+            onTap: (index) {
+              setState(() {
+                _selectedIndex = index;
+              });
+            },
             selectedItemColor: const Color(0xFFF5A623),
             unselectedItemColor: Colors.grey,
-            items: const [
-              BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Inicio'),
-              BottomNavigationBarItem(icon: Icon(Icons.work), label: 'Trabajos'),
-              BottomNavigationBarItem(icon: Icon(Icons.wallet), label: 'Billetera'),
-              BottomNavigationBarItem(icon: Icon(Icons.help), label: 'Ayuda'),
-            ],
+            items: _isAdmin
+                ? const [
+                    BottomNavigationBarItem(
+                      icon: Icon(Icons.admin_panel_settings),
+                      label: 'Admin',
+                    ),
+                    BottomNavigationBarItem(
+                      icon: Icon(Icons.people),
+                      label: 'Usuarios',
+                    ),
+                    BottomNavigationBarItem(
+                      icon: Icon(Icons.work),
+                      label: 'Proyectos',
+                    ),
+                  ]
+                : const [
+                    BottomNavigationBarItem(
+                      icon: Icon(Icons.home),
+                      label: 'Inicio',
+                    ),
+                    BottomNavigationBarItem(
+                      icon: Icon(Icons.work),
+                      label: 'Trabajos',
+                    ),
+                    BottomNavigationBarItem(
+                      icon: Icon(Icons.wallet),
+                      label: 'Billetera',
+                    ),
+                    BottomNavigationBarItem(
+                      icon: Icon(Icons.help),
+                      label: 'Ayuda',
+                    ),
+                  ],
           ),
         );
       },
     );
   }
 
-  Widget _buildBody(Map<String, dynamic> currentData) {
-    if (_currentRole == 'cliente') {
-      final uid = FirebaseAuth.instance.currentUser?.uid;
-      if (uid == null) return const Center(child: Text('Inicia sesión para ver tus proyectos.'));
-      return ClientArea(index: _selectedIndex, userName: currentData['nombre']?.toString() ?? 'Usuario', accountId: uid, onNavigate: (index) => setState(() => _selectedIndex = index));
+  // ---------------------------------------------------------------------------
+  // CONTENIDO SEGÚN ROL Y PESTAÑA
+  // ---------------------------------------------------------------------------
+
+  Widget _buildBody(
+    Map<String, dynamic> currentData,
+    List<String> currentRoles,
+    String uid,
+  ) {
+    if (_isAdmin) {
+      switch (_selectedIndex) {
+        case 1:
+          return _AdminUsersView();
+
+        case 2:
+          return _AdminProjectsView();
+
+        default:
+          return _AdminOverview(data: currentData);
+      }
     }
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(16.0),
-      child: Center(
-        child: Text('Bienvenido ${currentData['nombre']} - Modo $_currentRole'),
+
+    // MODO PROVEEDOR
+    if (_currentRole == 'proveedor') {
+      if (_selectedIndex == 0) {
+        return ProviderHomeTab(
+          userData: currentData,
+          userRoles: currentRoles,
+          onNavigateTab: (index) {
+            if (!mounted) return;
+
+            setState(() {
+              _selectedIndex = index.clamp(0, 3);
+            });
+          },
+          onSwitchRole: _changeRole,
+        );
+      }
+
+      return _ProviderSectionPlaceholder(selectedIndex: _selectedIndex);
+    }
+
+    // MODO CLIENTE
+    return ClientArea(
+      index: _selectedIndex,
+      userName: currentData['nombre']?.toString() ?? 'Usuario',
+      accountId: uid,
+      onNavigate: (index) => setState(() => _selectedIndex = index),
+    );
+  }
+}
+
+// -----------------------------------------------------------------------------
+// SECCIÓN PROVEEDOR: PESTAÑAS PENDIENTES DE CONECTAR
+// -----------------------------------------------------------------------------
+
+class _ProviderSectionPlaceholder extends StatelessWidget {
+  final int selectedIndex;
+
+  const _ProviderSectionPlaceholder({required this.selectedIndex});
+
+  @override
+  Widget build(BuildContext context) {
+    final titles = ['Inicio', 'Trabajos', 'Billetera', 'Ayuda'];
+
+    final descriptions = [
+      'Consulta tu panel de proveedor.',
+      'Aquí se mostrarán tus trabajos y solicitudes.',
+      'Aquí podrás consultar tu billetera.',
+      'Aquí encontrarás ayuda y soporte.',
+    ];
+
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              Icons.construction_outlined,
+              size: 52,
+              color: Color(0xFF16345B),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              titles[selectedIndex],
+              style: const TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.bold,
+                color: Color(0xFF16345B),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              descriptions[selectedIndex],
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.grey),
+            ),
+          ],
+        ),
       ),
+    );
+  }
+}
+
+// -----------------------------------------------------------------------------
+// PANEL DE ADMINISTRADOR
+// -----------------------------------------------------------------------------
+
+class _AdminOverview extends StatelessWidget {
+  final Map<String, dynamic> data;
+
+  const _AdminOverview({required this.data});
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.all(20),
+      children: [
+        const Text(
+          'Dashboard de administrador',
+          style: TextStyle(fontSize: 23, fontWeight: FontWeight.bold),
+        ),
+        const SizedBox(height: 8),
+        Text('Bienvenido, ${data['nombre'] ?? 'Administrador'}'),
+        const SizedBox(height: 20),
+        const Card(
+          child: ListTile(
+            leading: Icon(Icons.admin_panel_settings),
+            title: Text('Acceso administrativo'),
+            subtitle: Text(
+              'Tu cuenta está identificada en Firestore con rol 4.',
+            ),
+          ),
+        ),
+        const Card(
+          child: ListTile(
+            leading: Icon(Icons.people_alt_outlined),
+            title: Text('Gestión de usuarios'),
+            subtitle: Text('Consulta la sección Usuarios del menú.'),
+          ),
+        ),
+        const Card(
+          child: ListTile(
+            leading: Icon(Icons.work_outline),
+            title: Text('Gestión de proyectos'),
+            subtitle: Text('Consulta la sección Proyectos del menú.'),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+// -----------------------------------------------------------------------------
+// ADMINISTRACIÓN DE USUARIOS
+// -----------------------------------------------------------------------------
+
+class _AdminUsersView extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: FirebaseFirestore.instance.collection('users').snapshots(),
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return Center(child: Text('Error: ${snapshot.error}'));
+        }
+
+        if (!snapshot.hasData) {
+          return const Center(child: CircularProgressIndicator());
+        }
+
+        final docs = snapshot.data!.docs;
+
+        return ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            Text(
+              'Usuarios (${docs.length})',
+              style: const TextStyle(fontSize: 21, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 10),
+            ...docs.map((doc) {
+              final data = doc.data();
+
+              final name = data['nombre']?.toString() ?? 'Sin nombre';
+
+              final email = data['email']?.toString() ?? '';
+
+              final role =
+                  data['rol']?.toString() ??
+                  (data['roles'] is List
+                      ? (data['roles'] as List).join(', ')
+                      : 'Sin rol');
+
+              return Card(
+                child: ListTile(
+                  leading: const CircleAvatar(child: Icon(Icons.person)),
+                  title: Text(name),
+                  subtitle: Text('$email\nRol: $role'),
+                  isThreeLine: true,
+                ),
+              );
+            }),
+          ],
+        );
+      },
+    );
+  }
+}
+
+// -----------------------------------------------------------------------------
+// ADMINISTRACIÓN DE PROYECTOS
+// -----------------------------------------------------------------------------
+
+class _AdminProjectsView extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: FirebaseFirestore.instance.collection('projects').snapshots(),
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return Center(child: Text('Error: ${snapshot.error}'));
+        }
+
+        if (!snapshot.hasData) {
+          return const Center(child: CircularProgressIndicator());
+        }
+
+        final docs = snapshot.data!.docs;
+
+        return ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            Text(
+              'Proyectos (${docs.length})',
+              style: const TextStyle(fontSize: 21, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 10),
+            ...docs.map((doc) {
+              final data = doc.data();
+
+              return Card(
+                child: ListTile(
+                  leading: const Icon(Icons.work_outline),
+                  title: Text(data['title']?.toString() ?? 'Sin título'),
+                  subtitle: Text(
+                    '${data['category'] ?? 'Sin categoría'} · '
+                    '${data['status'] ?? 'Sin estado'}',
+                  ),
+                ),
+              );
+            }),
+          ],
+        );
+      },
     );
   }
 }

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 const panelNavy = Color(0xFF12305B);
 const panelOrange = Color(0xFFFFA500);
