@@ -1,4 +1,6 @@
 import 'package:app/design/theme.dart';
+import 'package:app/provider/provider_accreditation_screen.dart';
+import 'package:app/provider/provider_catalog.dart';
 import 'package:app/provider/provider_home_tab.dart';
 import 'package:app/provider/provider_jobs_tab.dart';
 import 'package:app/provider/provider_rates_screen.dart';
@@ -203,6 +205,68 @@ void main() {
     await tester.tap(find.text('Retirar postulación'));
     await tester.pumpAndSettle();
     expect(find.text('Postuladas (0)'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'ProviderUserData and PortfolioItem support nested proveedor and imageUrl',
+      (WidgetTester tester) async {
+    final parsed = ProviderUserData.fromUserData(const <String, dynamic>{
+      'proveedor': <String, dynamic>{
+        'category': 'Instalaciones eléctricas y electrónicas',
+        'professions': <String>['Electricista'],
+        'coverageAllPeru': false,
+        'departments': <String>['Arequipa'],
+        'districts': 'Cayma',
+        'accredited': true,
+        'available': false,
+        'rates': <Map<String, dynamic>>[
+          <String, dynamic>{'concept': 'Punto', 'unit': 'punto', 'price': 40.0},
+        ],
+        'portfolio': <Map<String, dynamic>>[
+          <String, dynamic>{
+            'title': 'Tablero trifásico',
+            'description': 'Obra en Cayma',
+            'imageUrl': 'https://example.com/obra.jpg',
+          },
+          <String, dynamic>{
+            'title': 'Obra legacy',
+            'description': '',
+            'imageBase64': 'legacy_b64',
+          },
+        ],
+      },
+    });
+
+    expect(parsed.category, 'Instalaciones eléctricas y electrónicas');
+    expect(parsed.professions, <String>['Electricista']);
+    expect(parsed.accredited, isTrue);
+    expect(parsed.available, isFalse);
+    expect(parsed.rates.single.concept, 'Punto');
+    expect(parsed.portfolio.length, 2);
+    expect(parsed.portfolio.first.imageUrl, 'https://example.com/obra.jpg');
+    expect(parsed.portfolio.first.toMap().containsKey('imageBase64'), isFalse);
+    expect(parsed.portfolio.last.imageUrl, 'legacy_b64');
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: InProjectTheme.light,
+        home: const ProviderAccreditationScreen(
+          userData: <String, dynamic>{
+            'proveedor': <String, dynamic>{
+              'category': 'Albañilería y obra gruesa',
+              'professions': <String>['Albañil'],
+              'departments': <String>['Lima'],
+            },
+            'documentos': <String, dynamic>{
+              'dni_anverso': 'https://example.com/dni1.jpg',
+            },
+          },
+        ),
+      ),
+    );
+    expect(find.text('Acreditación de Proveedor'), findsOneWidget);
+    expect(find.text('Seleccionadas (1/5): Albañil'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }
