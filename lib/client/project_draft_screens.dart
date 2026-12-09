@@ -1,9 +1,11 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 
 import '../panel/dashboard_views.dart';
 import 'client_projects.dart';
 import 'project_draft_store.dart';
+import 'project_request_form.dart';
+import 'project_applications_page.dart';
 import 'demo_applications.dart';
 
 class ProjectDraftList extends StatelessWidget {
@@ -75,14 +77,17 @@ class ProjectDraftList extends StatelessWidget {
             ),
             const SizedBox(height: 24),
             if (projects != null) ...[
-              Text('Publicados', style: Theme.of(context).textTheme.titleLarge),
+              Text(
+                'Solicitudes enviadas',
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
               if (loading) const LinearProgressIndicator(),
               if (remoteError)
-                const Text('No se pudieron cargar tus proyectos publicados.'),
+                const Text('No se pudieron cargar tus solicitudes enviadas.'),
               if (!loading && !remoteError && published.isEmpty)
-                const Text('Aún no hay proyectos publicados.'),
+                const Text('Aún no hay solicitudes enviadas.'),
               for (final project in published)
-                _PublishedProjectTile(data: project.data()),
+                _PublishedProjectTile(project: project),
               const SizedBox(height: 24),
               Text('Borradores', style: Theme.of(context).textTheme.titleLarge),
             ],
@@ -218,9 +223,9 @@ class _ProjectDraftDetailState extends State<ProjectDraftDetail> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Publicar proyecto'),
+        title: const Text('Enviar a revisión'),
         content: const Text(
-          'La descripción y la zona se compartirán con proveedores cuando se habilite su acceso. Revisa que no incluyan una dirección exacta ni datos de contacto.',
+          'Tu solicitud se envía a moderación. Si se aprueba y publica, estará vigente durante 24 horas.',
         ),
         actions: [
           TextButton(
@@ -229,7 +234,7 @@ class _ProjectDraftDetailState extends State<ProjectDraftDetail> {
           ),
           FilledButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Publicar'),
+            child: const Text('Enviar a revisión'),
           ),
         ],
       ),
@@ -237,10 +242,11 @@ class _ProjectDraftDetailState extends State<ProjectDraftDetail> {
     if (!mounted || confirmed != true || _publishing) return;
     setState(() => _publishing = true);
     try {
-      await widget.store.publish(draft, projects.publish);
+      await widget.store.publish(draft, projects.submitForReview);
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Proyecto publicado.')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Solicitud enviada a revisión.')),
+      );
       setState(() => _publishing = false);
       Navigator.of(context).pop();
     } on StateError catch (error) {
@@ -249,8 +255,8 @@ class _ProjectDraftDetailState extends State<ProjectDraftDetail> {
       if (mounted) {
         _showPublishMessage(
           error.code == 'permission-denied'
-              ? 'Firestore no permitió la publicación. Revisa los permisos con el equipo.'
-              : 'No pudimos confirmar la publicación. Revisa tu conexión y reintenta.',
+              ? 'El envío a revisión aún no está habilitado. Conservamos tu borrador.'
+              : 'No pudimos confirmar el envío. Revisa tu conexión y reintenta.',
         );
       }
     } finally {
@@ -301,6 +307,8 @@ class _ProjectDraftDetailState extends State<ProjectDraftDetail> {
                     const SizedBox(height: 20),
                     _DetailField(label: 'Estado', value: draft.statusLabel),
                     _DetailField(label: 'Rubro técnico', value: draft.category),
+                    if (draft.requestDetails case final details?)
+                      ..._requestFields(details),
                     _DetailField(label: 'Ubicación', value: draft.location),
                     _DetailField(
                       label: 'Descripción del trabajo',
@@ -313,7 +321,12 @@ class _ProjectDraftDetailState extends State<ProjectDraftDetail> {
                           : 'S/ ${draft.budget!.toStringAsFixed(2)}',
                     ),
                     const SizedBox(height: 12),
-                    if (!draft.isReady) ...[
+                    if (draft.requestDetails?.hasLocation != true) ...[
+                      const Text(
+                        'Completa la especialidad, cobertura y tipo de solicitud para continuar.',
+                      ),
+                      const SizedBox(height: 12),
+                    ] else if (!draft.isReady) ...[
                       FilledButton.icon(
                         style: FilledButton.styleFrom(
                           backgroundColor: panelNavy,
@@ -326,7 +339,7 @@ class _ProjectDraftDetailState extends State<ProjectDraftDetail> {
                           ),
                         ),
                         icon: const Icon(Icons.fact_check_outlined),
-                        label: const Text('Revisar para publicar'),
+                        label: const Text('Revisar solicitud'),
                       ),
                       const SizedBox(height: 12),
                     ] else if (projects != null) ...[
@@ -335,7 +348,9 @@ class _ProjectDraftDetailState extends State<ProjectDraftDetail> {
                             ? null
                             : () => _publish(draft, projects),
                         icon: const Icon(Icons.publish),
-                        label: Text(_publishing ? 'Publicando…' : 'Publicar'),
+                        label: Text(
+                          _publishing ? 'Enviando…' : 'Enviar a revisión',
+                        ),
                       ),
                       const SizedBox(height: 12),
                     ] else ...[
@@ -346,7 +361,7 @@ class _ProjectDraftDetailState extends State<ProjectDraftDetail> {
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: const Text(
-                          'Datos revisados. La publicación está disponible en la app conectada al Firebase de la empresa.',
+                          'Datos revisados. El envío a moderación se realiza desde la app conectada a Firebase.',
                           style: TextStyle(color: panelNavy, height: 1.5),
                         ),
                       ),
@@ -375,13 +390,20 @@ class _ProjectDraftDetailState extends State<ProjectDraftDetail> {
 }
 
 class _PublishedProjectTile extends StatelessWidget {
-  const _PublishedProjectTile({required this.data});
+  const _PublishedProjectTile({required this.project});
 
-  final Map<String, dynamic> data;
+  final QueryDocumentSnapshot<Map<String, dynamic>> project;
 
   @override
   Widget build(BuildContext context) {
-    final status = data['status'] == 'closed' ? 'Cerrado' : 'Publicado';
+    final data = project.data();
+    final status = switch (data['status']) {
+      'closed' => 'Cerrado',
+      'pending_review' => 'Pendiente de revisión',
+      'rejected' => 'Observado',
+      'published' => 'Publicado',
+      _ => 'En seguimiento',
+    };
     final budget = data['budgetCents'] as num?;
     return Card(
       child: ExpansionTile(
@@ -389,6 +411,16 @@ class _PublishedProjectTile extends StatelessWidget {
         subtitle: Text('${data['category']} · $status'),
         childrenPadding: const EdgeInsets.symmetric(horizontal: 16),
         children: [
+          if (data['status'] == 'published')
+            TextButton(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) =>
+                      ProjectApplicationsPage(project: project.reference),
+                ),
+              ),
+              child: const Text('Ver postulaciones'),
+            ),
           _DetailField(
             label: 'Zona pública',
             value: data['publicLocation'] as String,
@@ -477,12 +509,14 @@ class _ProjectReviewScreenState extends State<ProjectReviewScreen> {
             ),
             const SizedBox(height: 10),
             const Text(
-              'Revisa estos datos antes de dejar el proyecto listo para su publicación.',
+              'Revisa estos datos antes de enviar la solicitud a moderación.',
               style: TextStyle(height: 1.5),
             ),
             const SizedBox(height: 24),
             _DetailField(label: 'Título', value: draft.title),
             _DetailField(label: 'Rubro técnico', value: draft.category),
+            if (draft.requestDetails case final details?)
+              ..._requestFields(details),
             _DetailField(
               label: 'Descripción del trabajo',
               value: draft.description,
@@ -536,7 +570,7 @@ class _ProjectReviewScreenState extends State<ProjectReviewScreen> {
             ),
             const SizedBox(height: 16),
             const Text(
-              'Se marcará como “Listo para publicar” en este dispositivo. Este paso todavía no envía el proyecto a proveedores.',
+              'La revisión se guarda en este dispositivo. Luego podrás enviar la solicitud a moderación.',
               textAlign: TextAlign.center,
               style: TextStyle(color: Color(0xFF65758D), height: 1.5),
             ),
@@ -546,6 +580,26 @@ class _ProjectReviewScreenState extends State<ProjectReviewScreen> {
     );
   }
 }
+
+List<Widget> _requestFields(ProjectRequestDetails details) => [
+  _DetailField(
+    label: 'Especialidades',
+    value: details.specialties
+        .map((specialty) {
+          if (specialty == 'Otros' && details.otherSpecialty != null) {
+            return 'Otros (${details.otherSpecialty})';
+          }
+          return specialty;
+        })
+        .join(', '),
+  ),
+  if (details.province case final province?)
+    _DetailField(label: 'Provincia', value: province),
+  _DetailField(label: 'Cobertura', value: details.coverage.label),
+  _DetailField(label: 'Solicitud', value: details.requestType.label),
+  _DetailField(label: 'Tipo de proveedor', value: details.providerType.label),
+  const _DetailField(label: 'Vigencia', value: '24 horas desde la publicación'),
+];
 
 class _DetailField extends StatelessWidget {
   const _DetailField({required this.label, required this.value});
@@ -567,200 +621,6 @@ class _DetailField extends StatelessWidget {
           style: const TextStyle(fontSize: 16, color: panelNavy, height: 1.5),
         ),
       ],
-    ),
-  );
-}
-
-class ProjectDraftForm extends StatefulWidget {
-  const ProjectDraftForm({super.key, required this.store, this.draft});
-  final ProjectDraftStore store;
-  final ProjectDraft? draft;
-  @override
-  State<ProjectDraftForm> createState() => _ProjectDraftFormState();
-}
-
-class _ProjectDraftFormState extends State<ProjectDraftForm> {
-  final _form = GlobalKey<FormState>();
-  late final TextEditingController _title;
-  late final TextEditingController _description;
-  late final TextEditingController _location;
-  late final TextEditingController _budget;
-  String? _category;
-  bool _saving = false;
-  @override
-  void initState() {
-    super.initState();
-    final draft = widget.draft;
-    _title = TextEditingController(text: draft?.title);
-    _description = TextEditingController(text: draft?.description);
-    _location = TextEditingController(text: draft?.location);
-    _budget = TextEditingController(text: draft?.budget?.toStringAsFixed(2));
-    _category = draft?.category;
-  }
-
-  @override
-  void dispose() {
-    _title.dispose();
-    _description.dispose();
-    _location.dispose();
-    _budget.dispose();
-    super.dispose();
-  }
-
-  Future<void> _save() async {
-    if (_saving || !_form.currentState!.validate()) return;
-    setState(() => _saving = true);
-    try {
-      await widget.store.save(
-        id: widget.draft?.id,
-        title: _title.text,
-        category: _category!,
-        description: _description.text,
-        location: _location.text,
-        budget: _budget.text,
-      );
-      if (mounted) Navigator.of(context).pop();
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'No se pudo guardar el borrador. Tus datos siguen en el formulario.',
-            ),
-          ),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _saving = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) => PopScope(
-    canPop: !_saving,
-    child: Scaffold(
-      backgroundColor: panelBackground,
-      appBar: AppBar(
-        title: Text(
-          widget.draft == null ? 'Nuevo proyecto' : 'Editar borrador',
-        ),
-        backgroundColor: panelNavy,
-        foregroundColor: Colors.white,
-      ),
-      body: Form(
-        key: _form,
-        child: ListView(
-          padding: const EdgeInsets.all(20),
-          children: [
-            const _LocalNotice(),
-            if (widget.draft?.isReady ?? false) ...[
-              const SizedBox(height: 12),
-              const Text(
-                'Al guardar cambios, el proyecto volverá a Borrador y necesitarás revisar sus datos otra vez.',
-                style: TextStyle(color: panelNavy, height: 1.5),
-              ),
-            ],
-            const SizedBox(height: 24),
-            TextFormField(
-              key: const Key('project_title'),
-              controller: _title,
-              enabled: !_saving,
-              validator: validateTitle,
-              maxLength: 80,
-              textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(
-                labelText: 'Título del proyecto',
-                hintText: 'Ej. Instalación de rejas para cochera',
-                border: OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 16),
-            DropdownButtonFormField<String>(
-              initialValue: _category,
-              isExpanded: true,
-              decoration: const InputDecoration(
-                labelText: 'Rubro técnico',
-                border: OutlineInputBorder(),
-              ),
-              items: [
-                for (final category in technicalCategories)
-                  DropdownMenuItem(
-                    value: category.title,
-                    child: Text(category.title),
-                  ),
-              ],
-              onChanged: _saving
-                  ? null
-                  : (value) => setState(() => _category = value),
-              validator: (value) =>
-                  value == null ? 'Selecciona un rubro.' : null,
-            ),
-            const SizedBox(height: 22),
-            TextFormField(
-              key: const Key('project_description'),
-              controller: _description,
-              enabled: !_saving,
-              validator: validateDescription,
-              maxLength: 1500,
-              minLines: 3,
-              maxLines: 6,
-              textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(
-                labelText: 'Descripción del trabajo',
-                hintText:
-                    'Indica qué necesitas y las características del servicio.',
-                border: OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 16),
-            TextFormField(
-              key: const Key('project_location'),
-              controller: _location,
-              enabled: !_saving,
-              validator: validateLocation,
-              maxLength: 120,
-              decoration: const InputDecoration(
-                labelText: 'Ubicación',
-                hintText: 'Distrito y ciudad',
-                border: OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 16),
-            TextFormField(
-              key: const Key('project_budget'),
-              controller: _budget,
-              enabled: !_saving,
-              validator: validateBudget,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
-              decoration: const InputDecoration(
-                labelText: 'Presupuesto referencial (opcional)',
-                prefixText: 'S/ ',
-                helperText: 'Puedes dejarlo vacío si aún no tienes un monto.',
-                border: OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 28),
-            FilledButton.icon(
-              style: FilledButton.styleFrom(
-                backgroundColor: panelNavy,
-                minimumSize: const Size.fromHeight(52),
-              ),
-              onPressed: _saving ? null : _save,
-              icon: _saving
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.save_outlined),
-              label: Text(_saving ? 'Guardando…' : 'Guardar borrador'),
-            ),
-            const SizedBox(height: 24),
-          ],
-        ),
-      ),
     ),
   );
 }

@@ -26,9 +26,13 @@ class ClientProjects {
 
   String projectId(ProjectDraft draft) => '${accountId}_${draft.id}';
 
-  Future<void> publish(ProjectDraft draft) async {
+  Future<void> submitForReview(ProjectDraft draft) async {
     if (_auth.currentUser?.uid != accountId) {
-      throw StateError('Vuelve a iniciar sesión para publicar.');
+      throw StateError('Vuelve a iniciar sesión para enviar el proyecto.');
+    }
+    final request = draft.requestDetails;
+    if (request == null || !request.hasLocation) {
+      throw StateError('Completa la ubicación y los datos de la solicitud.');
     }
     final amount = draft.budget;
     if (amount != null && (amount > 10000000000 || amount < 0.01)) {
@@ -50,7 +54,9 @@ class ClientProjects {
         'description': draft.description,
         'publicLocation': draft.location,
         'budgetCents': amount == null ? null : (amount * 100).round(),
-        'status': 'published',
+        ...request.toJson(),
+        'validityHours': ProjectRequestDetails.validityHours,
+        'status': 'pending_review',
         'createdAt': FieldValue.serverTimestamp(),
         'updatedAt': FieldValue.serverTimestamp(),
       });

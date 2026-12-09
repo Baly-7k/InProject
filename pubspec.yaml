@@ -48,6 +48,8 @@ dependencies:
   flutter_secure_storage: ^11.2.0
   path_provider: ^2.1.6
   google_mlkit_text_recognition: ^1.0.3
+  country_picker: ^2.0.28
+  cloud_functions: ^7.1.0
 
 dev_dependencies:
   flutter_test:

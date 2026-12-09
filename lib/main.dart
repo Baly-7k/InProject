@@ -7,33 +7,101 @@ import 'package:flutter_localizations/flutter_localizations.dart'
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+
 import 'firebase_options.dart';
 import 'design/theme.dart';
 import 'login.dart';
+import 'admin/dashboard.dart';
 import 'register.dart';
 import 'widgets/custom_dashboard.dart';
 
-
-List<String> _rolesForDashboard(Map<String, dynamic> data) {
-  // El código numérico es la fuente de verdad si está presente.
+/// Resuelve los roles del usuario.
+/// El rol 4 está reservado para administración.
+List<String> rolesForDashboard(Map<String, dynamic> data) {
   final roleCode = data['rol'];
-  if (roleCode == 1 || roleCode == '1') return ['cliente'];
-  if (roleCode == 2 || roleCode == '2') return ['proveedor'];
+
+  if (roleCode == 4 || roleCode == '4') {
+    return ['admin'];
+  }
 
   final raw = data['roles'];
+  final roles = <String>[];
+
   if (raw is List) {
-    final roles = raw.map((value) {
-      if (value == 1 || value == '1') return 'cliente';
-      if (value == 2 || value == '2') return 'proveedor';
-      return value.toString();
-    }).where((value) => value == 'cliente' || value == 'proveedor').toSet().toList();
-    return roles;
+    for (final value in raw) {
+      final normalized = _normalizeRole(value);
+      if (normalized != null && !roles.contains(normalized)) {
+        roles.add(normalized);
+      }
+    }
   }
-  return [];
+
+  // Compatibilidad con documentos antiguos.
+  if (roles.isEmpty) {
+    if (roleCode == 1 || roleCode == '1') {
+      roles.add('cliente');
+    }
+    if (roleCode == 2 || roleCode == '2') {
+      roles.add('proveedor');
+    }
+  }
+
+  if (roles.contains('admin')) {
+    return ['admin'];
+  }
+
+  return roles
+      .where((role) => role == 'cliente' || role == 'proveedor')
+      .toList();
+}
+
+String? _normalizeRole(dynamic value) {
+  if (value == 1 || value == '1') return 'cliente';
+  if (value == 2 || value == '2') return 'proveedor';
+  if (value == 4 || value == '4') return 'admin';
+
+  final role = value.toString().trim().toLowerCase();
+
+  if (role == 'admin' || role == 'administrador') {
+    return 'admin';
+  }
+
+  if (role == 'cliente' || role == 'proveedor') {
+    return role;
+  }
+
+  return null;
+}
+
+/// Destino único después de autenticar al usuario.
+Widget authenticatedDestination({
+  required User user,
+  required Map<String, dynamic> data,
+}) {
+  final roles = rolesForDashboard(data);
+
+  if (roles.contains('admin')) {
+    return const AdminDashboard();
+    /*return CustomDashboard(
+      initialRole: 'admin',
+      userRoles: const ['admin'],
+      userData: data,
+    );*/
+  }
+
+  if (roles.isNotEmpty) {
+    return CustomDashboard(
+      initialRole: roles.first,
+      userRoles: roles,
+      userData: data,
+    );
+  }
+
+  return RegisterScreen(existingUser: user);
 }
 
 // -----------------------------------------------------------------------------
-// INPROJECT - CONFIGURACIÓN PRINCIPAL
+// CONFIGURACIÓN PRINCIPAL
 // -----------------------------------------------------------------------------
 
 const Color inProjectNavy = Color(0xFF16345B);
@@ -47,9 +115,7 @@ const Color inProjectWhite = Color(0xFFFFFFFF);
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
-  );
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
 
   runApp(const MyApp());
 }
@@ -68,10 +134,7 @@ class MyApp extends StatelessWidget {
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
-      supportedLocales: const [
-        Locale('es', 'PE'),
-        Locale('en', 'US'),
-      ],
+      supportedLocales: const [Locale('es', 'PE'), Locale('en', 'US')],
       locale: const Locale('es', 'PE'),
       theme: InProjectTheme.light,
       home: const AuthGate(),
@@ -80,8 +143,7 @@ class MyApp extends StatelessWidget {
 }
 
 // -----------------------------------------------------------------------------
-// CONTROL DE AUTENTICACIÓN Y REDIRECCIÓN
-// Se conserva la lógica original de Firebase y la vinculación de UID.
+// CONTROL DE AUTENTICACIÓN
 // -----------------------------------------------------------------------------
 
 class AuthGate extends StatelessWidget {
@@ -96,51 +158,43 @@ class AuthGate extends StatelessWidget {
           return const _LoadingScreen();
         }
 
-        if (!snapshot.hasData || snapshot.data == null) {
+        final user = snapshot.data;
+
+        if (user == null) {
           return const WelcomeScreen();
         }
 
-        // Cada perfil se consulta exclusivamente por el UID autenticado.
-        // Nunca se fusionan perfiles por coincidencia de correo o teléfono.
-        return FutureBuilder<DocumentSnapshot>(
+        return FutureBuilder<DocumentSnapshot<Map<String, dynamic>>>(
           future: FirebaseFirestore.instance
               .collection('users')
-              .doc(snapshot.data!.uid)
+              .doc(user.uid)
               .get(),
           builder: (context, docSnapshot) {
             if (docSnapshot.connectionState == ConnectionState.waiting) {
               return const _LoadingScreen();
             }
 
-            if (docSnapshot.hasData && docSnapshot.data!.exists) {
-              final data =
-                  docSnapshot.data!.data() as Map<String, dynamic>;
-              final roles = _rolesForDashboard(data);
-
-              if (roles.isNotEmpty) {
-                return CustomDashboard(
-                  initialRole: roles.first.toString(),
-                  userRoles: roles,
-                  userData: data,
-                );
-              }
-
-              // Tiene documento pero sin roles → completar registro.
-              return RegisterScreen(existingUser: snapshot.data);
+            if (docSnapshot.hasError) {
+              return _ErrorScreen(
+                message: 'No se pudo cargar tu perfil: ${docSnapshot.error}',
+              );
             }
 
-            // Cuenta autenticada sin perfil: continuar el registro con este UID.
-            return RegisterScreen(existingUser: snapshot.data);
+            final doc = docSnapshot.data;
+
+            if (doc != null && doc.exists) {
+              final data = doc.data() ?? <String, dynamic>{};
+
+              return authenticatedDestination(user: user, data: data);
+            }
+
+            return RegisterScreen(existingUser: user);
           },
         );
       },
     );
   }
 }
-
-// -----------------------------------------------------------------------------
-// PANTALLA DE CARGA
-// -----------------------------------------------------------------------------
 
 class _LoadingScreen extends StatelessWidget {
   const _LoadingScreen();
@@ -149,9 +203,23 @@ class _LoadingScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return const Scaffold(
       backgroundColor: inProjectBackground,
+      body: Center(child: CircularProgressIndicator(color: inProjectNavy)),
+    );
+  }
+}
+
+class _ErrorScreen extends StatelessWidget {
+  final String message;
+
+  const _ErrorScreen({required this.message});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
       body: Center(
-        child: CircularProgressIndicator(
-          color: inProjectNavy,
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text(message, textAlign: TextAlign.center),
         ),
       ),
     );
@@ -160,7 +228,6 @@ class _LoadingScreen extends StatelessWidget {
 
 // -----------------------------------------------------------------------------
 // PANTALLA DE BIENVENIDA
-// Diseño adaptado a la identidad visual de la referencia de InProject.
 // -----------------------------------------------------------------------------
 
 class WelcomeScreen extends StatelessWidget {
@@ -173,7 +240,6 @@ class WelcomeScreen extends StatelessWidget {
       body: SafeArea(
         child: Column(
           children: [
-            // Encabezado principal azul oscuro.
             Container(
               width: double.infinity,
               padding: const EdgeInsets.fromLTRB(26, 24, 26, 30),
@@ -201,12 +267,10 @@ class WelcomeScreen extends StatelessWidget {
                     width: 76,
                     height: 76,
                     decoration: BoxDecoration(
-                      // ignore: deprecated_member_use
-                      color: inProjectWhite.withOpacity(0.12),
+                      color: inProjectWhite.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(24),
                       border: Border.all(
-                        // ignore: deprecated_member_use
-                        color: inProjectWhite.withOpacity(0.18),
+                        color: inProjectWhite.withValues(alpha: 0.18),
                       ),
                     ),
                     child: const Icon(
@@ -230,8 +294,7 @@ class WelcomeScreen extends StatelessWidget {
                     'Encuentra o brinda servicios técnicos de confianza, '
                     'de manera sencilla y segura.',
                     style: TextStyle(
-                      // ignore: deprecated_member_use
-                      color: inProjectWhite.withOpacity(0.86),
+                      color: inProjectWhite.withValues(alpha: 0.86),
                       fontSize: 15,
                       height: 1.5,
                     ),
@@ -239,15 +302,10 @@ class WelcomeScreen extends StatelessWidget {
                 ],
               ),
             ),
-
-            // Franja informativa crema.
             Container(
               width: double.infinity,
               margin: const EdgeInsets.fromLTRB(20, 20, 20, 0),
-              padding: const EdgeInsets.symmetric(
-                horizontal: 16,
-                vertical: 15,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
               decoration: BoxDecoration(
                 color: inProjectCream,
                 borderRadius: BorderRadius.circular(15),
@@ -274,8 +332,6 @@ class WelcomeScreen extends StatelessWidget {
                 ],
               ),
             ),
-
-            // Contenido y acciones.
             Expanded(
               child: LayoutBuilder(
                 builder: (context, constraints) {
@@ -308,8 +364,6 @@ class WelcomeScreen extends StatelessWidget {
                               ),
                             ),
                             const SizedBox(height: 25),
-
-                            // Tarjeta de iniciar sesión.
                             _WelcomeActionCard(
                               icon: Icons.login_rounded,
                               title: '¿Ya tienes una cuenta?',
@@ -318,18 +372,14 @@ class WelcomeScreen extends StatelessWidget {
                                   'y servicios.',
                               buttonText: 'Iniciar sesión',
                               isPrimary: true,
-                              onPressed: () {
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (_) => const LoginScreen(),
-                                  ),
-                                );
-                              },
+                              onPressed: () => Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => const LoginScreen(),
+                                ),
+                              ),
                             ),
                             const SizedBox(height: 16),
-
-                            // Tarjeta de registro.
                             _WelcomeActionCard(
                               icon: Icons.person_add_alt_1_rounded,
                               title: '¿Eres nuevo en InProject?',
@@ -338,14 +388,12 @@ class WelcomeScreen extends StatelessWidget {
                                   'la comunidad.',
                               buttonText: 'Comenzar ahora',
                               isPrimary: false,
-                              onPressed: () {
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (_) => const RegisterScreen(),
-                                  ),
-                                );
-                              },
+                              onPressed: () => Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => const RegisterScreen(),
+                                ),
+                              ),
                             ),
                             const Spacer(),
                             const SizedBox(height: 28),
@@ -402,13 +450,10 @@ class _WelcomeActionCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: inProjectWhite,
         borderRadius: BorderRadius.circular(21),
-        border: Border.all(
-          color: const Color(0xFFE8ECF2),
-        ),
+        border: Border.all(color: const Color(0xFFE8ECF2)),
         boxShadow: [
           BoxShadow(
-            // ignore: deprecated_member_use
-            color: inProjectNavy.withOpacity(0.055),
+            color: inProjectNavy.withValues(alpha: 0.055),
             blurRadius: 16,
             offset: const Offset(0, 5),
           ),
@@ -424,16 +469,11 @@ class _WelcomeActionCard extends StatelessWidget {
                 height: 46,
                 decoration: BoxDecoration(
                   color: isPrimary
-                      // ignore: deprecated_member_use
-                      ? inProjectNavy.withOpacity(0.09)
+                      ? inProjectNavy.withValues(alpha: 0.09)
                       : const Color(0xFFFFF5DD),
                   borderRadius: BorderRadius.circular(14),
                 ),
-                child: Icon(
-                  icon,
-                  color: inProjectNavy,
-                  size: 25,
-                ),
+                child: Icon(icon, color: inProjectNavy, size: 25),
               ),
               const SizedBox(width: 13),
               Expanded(

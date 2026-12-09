@@ -1,4 +1,4 @@
-// Integrar dentro de match /databases/{database}/documents.
+// Permisos del módulo cliente. Integrar en las reglas vigentes de Firestore.
 match /projects/{projectId} {
   function ownsProject() {
     return request.auth != null && resource.data.clientId == request.auth.uid;
@@ -7,23 +7,55 @@ match /projects/{projectId} {
   function validProject() {
     let project = request.resource.data;
     let fields = ['clientId', 'title', 'category', 'description',
-                  'publicLocation', 'budgetCents', 'status', 'createdAt', 'updatedAt'];
-    return project.keys().hasAll(fields) && project.keys().hasOnly(fields)
+                  'publicLocation', 'budgetCents', 'status', 'createdAt', 'updatedAt',
+                  'specialties', 'coverageScope', 'serviceMode', 'providerTypeTarget',
+                  'department', 'district', 'validityHours'];
+    return project.keys().hasAll(fields)
+      && project.keys().hasOnly(fields.concat(['province', 'otherSpecialty']))
       && project.clientId == request.auth.uid
       && project.title is string && project.title.size() >= 5 && project.title.size() <= 80
       && project.category is string && project.category.size() > 0 && project.category.size() <= 120
+      && validSpecialties(project.specialties)
+      && (('Otros' in project.specialties)
+        ? ('otherSpecialty' in project && validText(project.otherSpecialty, 3, 80))
+        : !('otherSpecialty' in project))
+      && validText(project.department, 2, 45) && validText(project.district, 2, 75)
+      && (!('province' in project) || validText(project.province, 2, 75))
       && project.description is string && project.description.size() >= 10
       && project.description.size() <= 1500
       && project.publicLocation is string && project.publicLocation.size() >= 3
       && project.publicLocation.size() <= 120
       && (project.budgetCents == null || (project.budgetCents is int
           && project.budgetCents > 0 && project.budgetCents <= 1000000000000))
-      && project.status == 'published'
+      && project.coverageScope in ['regional', 'departamental', 'nacional']
+      && project.serviceMode in ['visita_tecnica', 'cotizacion_online']
+      && project.providerTypeTarget in ['empresas', 'independientes']
+      && project.validityHours == 24
+      && project.status == 'pending_review'
       && project.createdAt == request.time && project.updatedAt == request.time;
+  }
+
+  function validText(value, minSize, maxSize) {
+    return value is string && value.size() >= minSize && value.size() <= maxSize;
+  }
+
+  function validSpecialties(values) {
+    return values is list && values.size() > 0 && values.size() <= 5
+      && values.toSet().size() == values.size()
+      && validText(values[0], 3, 80)
+      && (values.size() < 2 || validText(values[1], 3, 80))
+      && (values.size() < 3 || validText(values[2], 3, 80))
+      && (values.size() < 4 || validText(values[3], 3, 80))
+      && (values.size() < 5 || validText(values[4], 3, 80));
   }
 
   // La transacción comprueba si el ID existe antes de crearlo.
   allow get: if request.auth != null && (resource == null || ownsProject());
   allow list: if ownsProject();
   allow create: if request.auth != null && validProject();
+
+  match /applications/{providerId} {
+    allow get, list: if request.auth != null
+      && get(/databases/$(database)/documents/projects/$(projectId)).data.clientId == request.auth.uid;
+  }
 }
