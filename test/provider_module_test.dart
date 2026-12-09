@@ -1,5 +1,6 @@
 import 'package:app/design/theme.dart';
 import 'package:app/provider/provider_home_tab.dart';
+import 'package:app/provider/provider_jobs_tab.dart';
 import 'package:app/provider/provider_rates_screen.dart';
 import 'package:app/provider/provider_wallet_help_tabs.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -126,5 +127,82 @@ void main() {
     await tester.tap(find.text('¿Cómo configuro mi oficio y cobertura?'));
     await tester.pumpAndSettle();
     expect(find.textContaining('hasta 5 profesiones'), findsOneWidget);
+  });
+
+  testWidgets('ProviderJobsTab simulates viewing detail, applying, and withdrawing',
+      (WidgetTester tester) async {
+    final store = ProviderJobsDemoStore();
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: InProjectTheme.light,
+        home: Scaffold(
+          body: ProviderJobsTab(
+            store: store,
+            userData: const <String, dynamic>{
+              'providerCategory': 'Carpintería, metalmecánica y estructuras',
+              'providerRates': <Map<String, dynamic>>[
+                <String, dynamic>{
+                  'concept': 'Jornada 8h',
+                  'unit': 'Jornada (8h)',
+                  'price': 120.0,
+                },
+              ],
+            },
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Trabajos disponibles'), findsOneWidget);
+    expect(find.text('Techo metálico y rejas de cochera'), findsOneWidget);
+    expect(find.text('Acorde a tu rubro'), findsOneWidget);
+    expect(find.text('Disponibles (4)'), findsOneWidget);
+    expect(find.text('Postuladas (0)'), findsOneWidget);
+
+    // Filtrar por rubro del proveedor
+    await tester.tap(find.text('Acorde a mi rubro'));
+    await tester.pumpAndSettle();
+    expect(find.text('Techo metálico y rejas de cochera'), findsOneWidget);
+    expect(find.text('Tablero eléctrico y 6 tomacorrientes dobles'), findsNothing);
+
+    await tester.tap(find.text('Todas las categorías'));
+    await tester.pumpAndSettle();
+
+    // Abrir detalle del primer trabajo y postular desde ahí
+    await tester.tap(find.text('Ver detalle').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Detalle del trabajo'), findsOneWidget);
+
+    await tester.scrollUntilVisible(find.text('Postular a este trabajo'), 250);
+    await tester.tap(find.text('Postular a este trabajo'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Postular al trabajo'), findsOneWidget);
+    await tester.enterText(
+      find.widgetWithText(
+        TextFormField,
+        'Propuesta o mensaje para el cliente',
+      ),
+      'Incluye soldadura certificada, materiales anticorrosivos y garantía.',
+    );
+    await tester.tap(find.text('Enviar postulación'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Tu postulación fue enviada'), findsOneWidget);
+
+    // Regresar al listado y revisar pestaña Postuladas
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('Postuladas (1)'), findsOneWidget);
+
+    await tester.tap(find.text('Postuladas (1)'));
+    await tester.pumpAndSettle();
+    expect(find.text('Postulación enviada • En revisión'), findsOneWidget);
+
+    await tester.tap(find.text('Retirar postulación'));
+    await tester.pumpAndSettle();
+    expect(find.text('Postuladas (0)'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }

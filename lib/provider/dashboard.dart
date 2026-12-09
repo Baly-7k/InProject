@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../widgets/custom_dashboard.dart';
 import 'provider_home_tab.dart';
+import 'provider_jobs_tab.dart';
 import 'provider_wallet_help_tabs.dart';
 
 /// Contenedor principal de las 4 pestañas del módulo de Proveedor dentro de [CustomDashboard].
@@ -32,7 +33,7 @@ class ProviderModuleView extends StatelessWidget {
           onNavigateTab: onNavigateTab,
           onSwitchRole: onSwitchRole,
         ),
-      1 => const ProviderJobsPendingTab(),
+      1 => ProviderJobsTab(userData: userData),
       2 => const ProviderWalletPendingTab(),
       _ => const ProviderHelpTab(),
     };
