@@ -1,13 +1,14 @@
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../design/brand.dart';
 import 'provider_catalog.dart';
+import 'provider_storage_service.dart';
 
 /// Pantalla de acreditación de oficio, documentos y cobertura geográfica del proveedor.
 class ProviderAccreditationScreen extends StatefulWidget {
@@ -30,35 +31,34 @@ class _ProviderAccreditationScreenState
   late bool _allPeru;
   late List<String> _selectedDepartments;
 
-  String? _dniAnversoBase64;
-  String? _dniReversoBase64;
-  String? _antecedentesBase64;
+  String? _dniAnversoValue;
+  String? _dniReversoValue;
+  String? _antecedentesValue;
+  File? _dniAnversoFile;
+  File? _dniReversoFile;
+  File? _antecedentesFile;
   bool _isSaving = false;
 
   @override
   void initState() {
     super.initState();
+    final parsed = ProviderUserData.fromUserData(widget.userData);
     final categories = providerCategoriesCatalog.keys.toList();
-    final savedCat = widget.userData['providerCategory']?.toString();
+    final savedCat = parsed.category;
     _selectedCategory = (savedCat != null && categories.contains(savedCat))
         ? savedCat
         : categories.first;
 
-    _selectedProfessions = List<String>.from(
-      widget.userData['providerProfessions'] ?? <dynamic>[],
-    );
-    _allPeru = widget.userData['providerCoverageAllPeru'] == true;
-    _selectedDepartments = List<String>.from(
-      widget.userData['providerDepartments'] ?? <dynamic>[],
-    );
-    _districtsController.text =
-        widget.userData['providerDistricts']?.toString() ?? '';
+    _selectedProfessions = List<String>.from(parsed.professions);
+    _allPeru = parsed.coverageAllPeru;
+    _selectedDepartments = List<String>.from(parsed.departments);
+    _districtsController.text = parsed.districts;
 
     final docs = widget.userData['documentos'] as Map<String, dynamic>? ??
         <String, dynamic>{};
-    _dniAnversoBase64 = docs['dni_anverso']?.toString();
-    _dniReversoBase64 = docs['dni_reverso']?.toString();
-    _antecedentesBase64 = docs['antecedentes']?.toString();
+    _dniAnversoValue = docs['dni_anverso']?.toString();
+    _dniReversoValue = docs['dni_reverso']?.toString();
+    _antecedentesValue = docs['antecedentes']?.toString();
   }
 
   @override
@@ -70,17 +70,28 @@ class _ProviderAccreditationScreenState
   Future<void> _pickDocument(String docKey, ImageSource source) async {
     final picked = await _picker.pickImage(
       source: source,
-      imageQuality: 35,
-      maxWidth: 900,
+      imageQuality: 65,
+      maxWidth: 1280,
     );
     if (picked == null) return;
-    final bytes = await File(picked.path).readAsBytes();
-    final encoded = base64Encode(bytes);
+    final file = File(picked.path);
+    final size = await file.length();
+    if (size >= providerMaxImageBytes) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'El archivo supera el límite de 10 MB permitido en Storage.',
+          ),
+        ),
+      );
+      return;
+    }
     if (!mounted) return;
     setState(() {
-      if (docKey == 'dni_anverso') _dniAnversoBase64 = encoded;
-      if (docKey == 'dni_reverso') _dniReversoBase64 = encoded;
-      if (docKey == 'antecedentes') _antecedentesBase64 = encoded;
+      if (docKey == 'dni_anverso') _dniAnversoFile = file;
+      if (docKey == 'dni_reverso') _dniReversoFile = file;
+      if (docKey == 'antecedentes') _antecedentesFile = file;
     });
   }
 
@@ -173,28 +184,79 @@ class _ProviderAccreditationScreenState
       return;
     }
 
+    if (Firebase.apps.isEmpty) return;
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) return;
 
     setState(() => _isSaving = true);
     try {
+      final dniAnversoUrl = await uploadOrKeepProviderImage(
+        pickedFile: _dniAnversoFile,
+        existingValue: _dniAnversoValue,
+        uid: user.uid,
+        storagePath: 'users/${user.uid}/documents/documento_anverso.jpg',
+        originalName: 'documento_anverso.jpg',
+      );
+      final dniReversoUrl = await uploadOrKeepProviderImage(
+        pickedFile: _dniReversoFile,
+        existingValue: _dniReversoValue,
+        uid: user.uid,
+        storagePath: 'users/${user.uid}/documents/documento_reverso.jpg',
+        originalName: 'documento_reverso.jpg',
+      );
+      final antecedentesUrl = await uploadOrKeepProviderImage(
+        pickedFile: _antecedentesFile,
+        existingValue: _antecedentesValue,
+        uid: user.uid,
+        storagePath: 'users/${user.uid}/documents/antecedentes.jpg',
+        originalName: 'antecedentes.jpg',
+      );
+
+      final departmentsToSave =
+          _allPeru ? <String>[] : List<String>.from(_selectedDepartments);
+      final districtsText = _districtsController.text.trim();
+      final existingDocs = widget.userData['documentos'] is Map
+          ? Map<String, dynamic>.from(widget.userData['documentos'] as Map)
+          : <String, dynamic>{};
+
       await FirebaseFirestore.instance.collection('users').doc(user.uid).set(
         <String, dynamic>{
-          'providerCategory': _selectedCategory,
-          'providerProfessions': _selectedProfessions,
-          'providerCoverageAllPeru': _allPeru,
-          'providerDepartments': _allPeru ? <String>[] : _selectedDepartments,
-          'providerDistricts': _districtsController.text.trim(),
-          'providerAccredited': true,
+          'proveedor': <String, dynamic>{
+            'category': _selectedCategory,
+            'professions': _selectedProfessions,
+            'coverageAllPeru': _allPeru,
+            'departments': departmentsToSave,
+            'districts': districtsText,
+            'accredited': true,
+          },
           'documentos': <String, dynamic>{
-            'dni_anverso': _dniAnversoBase64 ?? '',
-            'dni_reverso': _dniReversoBase64 ?? '',
-            'antecedentes': _antecedentesBase64 ?? '',
+            ...existingDocs,
+            'dni_anverso': dniAnversoUrl,
+            'dni_reverso': dniReversoUrl,
+            'antecedentes': antecedentesUrl,
           },
           'updatedAt': FieldValue.serverTimestamp(),
         },
         SetOptions(merge: true),
       );
+
+      await syncPublicProviderProfile(
+        user: user,
+        userData: widget.userData,
+        specialties: _selectedProfessions,
+        location: <String, dynamic>{
+          'departments': departmentsToSave,
+          'districts': districtsText,
+        },
+        coverage: <String, dynamic>{
+          'category': _selectedCategory,
+          'scope': _allPeru ? 'nacional' : 'departamental',
+          'allPeru': _allPeru,
+          'departments': departmentsToSave,
+          'districts': districtsText,
+        },
+      );
+
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -358,19 +420,22 @@ class _ProviderAccreditationScreenState
               children: <Widget>[
                 _DocumentTile(
                   label: 'DNI Anverso',
-                  hasFile: (_dniAnversoBase64 ?? '').isNotEmpty,
+                  hasFile: _dniAnversoFile != null ||
+                      (_dniAnversoValue ?? '').isNotEmpty,
                   onTap: () => _showPickerSheet('dni_anverso', 'DNI Anverso'),
                 ),
                 const SizedBox(height: 8),
                 _DocumentTile(
                   label: 'DNI Reverso',
-                  hasFile: (_dniReversoBase64 ?? '').isNotEmpty,
+                  hasFile: _dniReversoFile != null ||
+                      (_dniReversoValue ?? '').isNotEmpty,
                   onTap: () => _showPickerSheet('dni_reverso', 'DNI Reverso'),
                 ),
                 const SizedBox(height: 8),
                 _DocumentTile(
                   label: 'Antecedentes policiales / judiciales (opcional)',
-                  hasFile: (_antecedentesBase64 ?? '').isNotEmpty,
+                  hasFile: _antecedentesFile != null ||
+                      (_antecedentesValue ?? '').isNotEmpty,
                   onTap: () => _showPickerSheet('antecedentes', 'Antecedentes'),
                 ),
               ],

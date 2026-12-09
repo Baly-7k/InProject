@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
@@ -9,6 +7,7 @@ import '../design/components.dart';
 import 'provider_accreditation_screen.dart';
 import 'provider_catalog.dart';
 import 'provider_rates_screen.dart';
+import 'provider_storage_service.dart';
 
 /// Pestaña Inicio (Primer Avance) del Proveedor alineada al sistema visual
 /// compartido (`lib/design/`).
@@ -39,7 +38,10 @@ class _ProviderHomeTabState extends State<ProviderHomeTab> {
     setState(() => _updatingAvailability = true);
     try {
       await FirebaseFirestore.instance.collection('users').doc(user.uid).set(
-        <String, dynamic>{'providerAvailable': value},
+        <String, dynamic>{
+          'proveedor': <String, dynamic>{'available': value},
+          'updatedAt': FieldValue.serverTimestamp(),
+        },
         SetOptions(merge: true),
       );
       if (!mounted) return;
@@ -65,41 +67,31 @@ class _ProviderHomeTabState extends State<ProviderHomeTab> {
   @override
   Widget build(BuildContext context) {
     final data = widget.userData;
+    final parsed = ProviderUserData.fromUserData(data);
     final fullName = <String>[
       data['nombre']?.toString() ?? 'Proveedor',
       data['apellidoPaterno']?.toString() ?? '',
     ].where((s) => s.trim().isNotEmpty).join(' ');
 
-    final category = data['providerCategory']?.toString();
-    final professions = List<String>.from(
-      data['providerProfessions'] ?? <dynamic>[],
-    );
+    final category = parsed.category;
+    final professions = parsed.professions;
     final docs = data['documentos'] as Map<String, dynamic>? ??
         <String, dynamic>{};
     final hasDni = (docs['dni_anverso']?.toString().isNotEmpty ?? false) &&
         (docs['dni_reverso']?.toString().isNotEmpty ?? false);
 
-    final isAvailable = data['providerAvailable'] ?? true;
-    final isAccredited = data['providerAccredited'] == true;
-    final allPeru = data['providerCoverageAllPeru'] == true;
-    final departments = List<String>.from(
-      data['providerDepartments'] ?? <dynamic>[],
-    );
-    final districts = data['providerDistricts']?.toString() ?? '';
-    final rates = data['providerRates'] as List<dynamic>? ?? <dynamic>[];
-    final portfolio =
-        data['providerPortfolio'] as List<dynamic>? ?? <dynamic>[];
+    final isAvailable = parsed.available;
+    final isAccredited = parsed.accredited;
+    final allPeru = parsed.coverageAllPeru;
+    final departments = parsed.departments;
+    final districts = parsed.districts;
+    final rates = parsed.rates;
+    final portfolio = parsed.portfolio;
 
     final hasClientRole =
         widget.userRoles.map((r) => r.toString()).contains('cliente');
 
-    ImageProvider? avatar;
-    final img = data['imagen']?.toString();
-    if (img != null && img.isNotEmpty) {
-      try {
-        avatar = MemoryImage(base64Decode(img));
-      } catch (_) {}
-    }
+    final avatar = resolveProviderImageProvider(data['imagen']?.toString());
 
     final coverageText = allPeru
         ? 'Todo el Perú (24 departamentos)'

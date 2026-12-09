@@ -206,13 +206,10 @@ class _ProviderJobsTabState extends State<ProviderJobsTab> {
       widget.store ?? ProviderJobsDemoStore.shared;
 
   String get _providerCategory =>
-      widget.userData['providerCategory']?.toString().trim() ?? '';
+      ProviderUserData.fromUserData(widget.userData).category?.trim() ?? '';
 
-  List<ProviderRate> get _savedRates {
-    final raw =
-        widget.userData['providerRates'] as List<dynamic>? ?? <dynamic>[];
-    return raw.whereType<Map<String, dynamic>>().map(ProviderRate.fromMap).toList();
-  }
+  List<ProviderRate> get _savedRates =>
+      ProviderUserData.fromUserData(widget.userData).rates;
 
   Future<void> _openApplyModal(ProviderJobOpportunity job) async {
     final submitted = await _showApplyToJobModal(
