@@ -71,10 +71,73 @@ class DashboardSection extends StatelessWidget {
   }
 }
 
-class _Home extends StatelessWidget {
+class _Home extends StatefulWidget {
   const _Home({required this.userName, required this.onNavigate});
   final String userName;
   final ValueChanged<int> onNavigate;
+
+  @override
+  State<_Home> createState() => _HomeState();
+}
+
+class _HomeState extends State<_Home> {
+  final PageController _promoController = PageController(
+    viewportFraction: 0.92,
+  );
+  final GlobalKey _categoriesKey = GlobalKey();
+  int _promoIndex = 0;
+
+  static const _promos = [
+    (
+      eyebrow: 'IDEA PARA TU PROYECTO',
+      title: 'Renueva tu espacio con el especialista indicado',
+      detail: 'Explora trabajos de soldadura, pintura, instalaciones y más.',
+      action: 'Explorar rubros',
+      icon: Icons.home_repair_service_outlined,
+      color: panelOrange,
+      destination: -1,
+    ),
+    (
+      eyebrow: 'REFERENCIA',
+      title: 'Organiza tu próximo trabajo desde el inicio',
+      detail:
+          'Describe el servicio, agrega una ubicación y define tu presupuesto.',
+      action: 'Ver mis proyectos',
+      icon: Icons.assignment_outlined,
+      color: Color(0xFFDCEBFF),
+      destination: 1,
+    ),
+    (
+      eyebrow: 'CONSEJO INPROYECT',
+      title: 'Compara experiencia, alcance y presupuesto',
+      detail: 'Una solicitud clara facilita encontrar un profesional adecuado.',
+      action: 'Crear proyecto',
+      icon: Icons.lightbulb_outline,
+      color: Color(0xFFFFE8B2),
+      destination: 1,
+    ),
+  ];
+
+  @override
+  void dispose() {
+    _promoController.dispose();
+    super.dispose();
+  }
+
+  void _openPromoDestination(int destination) {
+    if (destination >= 0) {
+      widget.onNavigate(destination);
+      return;
+    }
+    final target = _categoriesKey.currentContext;
+    if (target != null) {
+      Scrollable.ensureVisible(
+        target,
+        duration: const Duration(milliseconds: 350),
+        curve: Curves.easeInOut,
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -82,7 +145,7 @@ class _Home extends StatelessWidget {
       padding: const EdgeInsets.all(20),
       children: [
         Text(
-          'Hola, $userName',
+          'Hola, ${widget.userName}',
           style: const TextStyle(
             fontSize: 24,
             fontWeight: FontWeight.w700,
@@ -95,45 +158,150 @@ class _Home extends StatelessWidget {
           style: TextStyle(color: Color(0xFF65758D)),
         ),
         const SizedBox(height: 24),
-        Container(
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            color: panelNavy,
-            borderRadius: BorderRadius.circular(20),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Icon(Icons.work_outline, color: panelOrange, size: 30),
-              const SizedBox(height: 12),
-              const Text(
-                'Tus proyectos, en un solo lugar',
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            const Expanded(
+              child: Text(
+                'Ideas para ti',
                 style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 20,
+                  fontSize: 19,
                   fontWeight: FontWeight.w700,
+                  color: panelNavy,
                 ),
               ),
-              const SizedBox(height: 8),
-              const Text(
-                'Accede a la sección de proyectos y trabajos de InProject.',
-                style: TextStyle(color: Color(0xFFDCE6F5), height: 1.4),
-              ),
-              const SizedBox(height: 16),
-              FilledButton(
-                style: FilledButton.styleFrom(
-                  backgroundColor: panelOrange,
-                  foregroundColor: panelNavy,
+            ),
+            Row(
+              children: [
+                IconButton(
+                  onPressed: _promoIndex == 0
+                      ? null
+                      : () => _promoController.previousPage(
+                          duration: const Duration(milliseconds: 250),
+                          curve: Curves.easeOut,
+                        ),
+                  icon: const Icon(Icons.chevron_left),
+                  tooltip: 'Anterior',
                 ),
-                onPressed: () => onNavigate(1),
-                child: const Text('Ver proyectos y trabajos'),
-              ),
-            ],
+                IconButton(
+                  onPressed: _promoIndex == _promos.length - 1
+                      ? null
+                      : () => _promoController.nextPage(
+                          duration: const Duration(milliseconds: 250),
+                          curve: Curves.easeOut,
+                        ),
+                  icon: const Icon(Icons.chevron_right),
+                  tooltip: 'Siguiente',
+                ),
+              ],
+            ),
+          ],
+        ),
+        SizedBox(
+          height: 250,
+          child: PageView.builder(
+            controller: _promoController,
+            itemCount: _promos.length,
+            onPageChanged: (index) => setState(() => _promoIndex = index),
+            itemBuilder: (context, index) {
+              final promo = _promos[index];
+              return Padding(
+                padding: const EdgeInsets.only(right: 10),
+                child: Container(
+                  padding: const EdgeInsets.all(18),
+                  decoration: BoxDecoration(
+                    color: panelNavy,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              promo.eyebrow,
+                              style: const TextStyle(
+                                color: panelOrange,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 0.5,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              promo.title,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 17,
+                                fontWeight: FontWeight.w700,
+                                height: 1.2,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              promo.detail,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Color(0xFFDCE6F5),
+                                fontSize: 12,
+                                height: 1.3,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: TextButton(
+                                onPressed: () =>
+                                    _openPromoDestination(promo.destination),
+                                style: TextButton.styleFrom(
+                                  foregroundColor: panelOrange,
+                                  padding: EdgeInsets.zero,
+                                ),
+                                child: Text(promo.action),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      CircleAvatar(
+                        radius: 34,
+                        backgroundColor: promo.color,
+                        child: Icon(promo.icon, color: panelNavy, size: 32),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
           ),
         ),
+        const SizedBox(height: 8),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            for (var i = 0; i < _promos.length; i++)
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                margin: const EdgeInsets.symmetric(horizontal: 3),
+                width: i == _promoIndex ? 18 : 7,
+                height: 7,
+                decoration: BoxDecoration(
+                  color: i == _promoIndex ? panelNavy : const Color(0xFFB8C5D6),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+              ),
+          ],
+        ),
         const SizedBox(height: 26),
-        const Text(
+        Text(
           'Rubros técnicos',
+          key: _categoriesKey,
           style: TextStyle(
             fontSize: 19,
             fontWeight: FontWeight.w700,
@@ -212,7 +380,7 @@ class _Home extends StatelessWidget {
         ),
         const SizedBox(height: 20),
         TextButton.icon(
-          onPressed: () => onNavigate(3),
+          onPressed: () => widget.onNavigate(3),
           icon: const Icon(Icons.help_outline),
           label: const Text('¿Necesitas ayuda?'),
         ),

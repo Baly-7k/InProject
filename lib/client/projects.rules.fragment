@@ -9,9 +9,9 @@ match /projects/{projectId} {
     let fields = ['clientId', 'title', 'category', 'description',
                   'publicLocation', 'budgetCents', 'status', 'createdAt', 'updatedAt',
                   'specialties', 'coverageScope', 'serviceMode', 'providerTypeTarget',
-                  'department', 'district', 'validityHours'];
+                  'department', 'province', 'district', 'validityHours'];
     return project.keys().hasAll(fields)
-      && project.keys().hasOnly(fields.concat(['province', 'otherSpecialty']))
+      && project.keys().hasOnly(fields.concat(['otherSpecialty']))
       && project.clientId == request.auth.uid
       && project.title is string && project.title.size() >= 5 && project.title.size() <= 80
       && project.category is string && project.category.size() > 0 && project.category.size() <= 120
@@ -20,7 +20,7 @@ match /projects/{projectId} {
         ? ('otherSpecialty' in project && validText(project.otherSpecialty, 3, 80))
         : !('otherSpecialty' in project))
       && validText(project.department, 2, 45) && validText(project.district, 2, 75)
-      && (!('province' in project) || validText(project.province, 2, 75))
+      && validText(project.province, 2, 75)
       && project.description is string && project.description.size() >= 10
       && project.description.size() <= 1500
       && project.publicLocation is string && project.publicLocation.size() >= 3
@@ -49,8 +49,7 @@ match /projects/{projectId} {
       && (values.size() < 5 || validText(values[4], 3, 80));
   }
 
-  // La transacción comprueba si el ID existe antes de crearlo.
-  allow get: if request.auth != null && (resource == null || ownsProject());
+  allow get: if ownsProject();
   allow list: if ownsProject();
   allow create: if request.auth != null && validProject();
 

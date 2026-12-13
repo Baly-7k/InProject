@@ -217,6 +217,8 @@ class ProjectDraftDetail extends StatefulWidget {
 
 class _ProjectDraftDetailState extends State<ProjectDraftDetail> {
   bool _publishing = false;
+  bool _submitted = false;
+  String? _submissionError;
 
   Future<void> _publish(ProjectDraft draft, ClientProjects projects) async {
     if (_publishing) return;
@@ -240,15 +242,22 @@ class _ProjectDraftDetailState extends State<ProjectDraftDetail> {
       ),
     );
     if (!mounted || confirmed != true || _publishing) return;
-    setState(() => _publishing = true);
+    setState(() {
+      _publishing = true;
+      _submissionError = null;
+    });
     try {
       await widget.store.publish(draft, projects.submitForReview);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Solicitud enviada a revisión.')),
-      );
-      setState(() => _publishing = false);
-      Navigator.of(context).pop();
+      setState(() {
+        _submitted = true;
+        _publishing = false;
+      });
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && ModalRoute.of(context)?.isCurrent == true) {
+          Navigator.of(context).pop();
+        }
+      });
     } on StateError catch (error) {
       if (mounted) _showPublishMessage(error.message);
     } on FirebaseException catch (error) {
@@ -265,8 +274,7 @@ class _ProjectDraftDetailState extends State<ProjectDraftDetail> {
   }
 
   void _showPublishMessage(String message) {
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
+    setState(() => _submissionError = message);
   }
 
   @override
@@ -288,8 +296,14 @@ class _ProjectDraftDetailState extends State<ProjectDraftDetail> {
             foregroundColor: Colors.white,
           ),
           body: draft == null
-              ? const Center(
-                  child: Text('Este borrador ya no está disponible.'),
+              ? Center(
+                  child: Text(
+                    _submitted
+                        ? 'Solicitud enviada a revisión.'
+                        : _publishing
+                        ? 'Confirmando el envío…'
+                        : 'Este borrador ya no está disponible.',
+                  ),
                 )
               : ListView(
                   padding: const EdgeInsets.all(24),
@@ -343,6 +357,16 @@ class _ProjectDraftDetailState extends State<ProjectDraftDetail> {
                       ),
                       const SizedBox(height: 12),
                     ] else if (projects != null) ...[
+                      if (_submissionError case final error?)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: Text(
+                            error,
+                            style: TextStyle(
+                              color: Theme.of(context).colorScheme.error,
+                            ),
+                          ),
+                        ),
                       FilledButton.icon(
                         onPressed: _publishing
                             ? null

@@ -1,3 +1,6 @@
+import 'package:flutter_localizations/flutter_localizations.dart'
+    as flutter_l10n
+    show GlobalMaterialLocalizations;
 import 'package:material_ui/material_ui.dart';
 
 import 'client/client_area.dart';
@@ -11,6 +14,9 @@ class ClientPreview extends StatelessWidget {
   Widget build(BuildContext context) => MaterialApp(
     title: 'InProject · Cliente',
     debugShowCheckedModeBanner: false,
+    localizationsDelegates: const [
+      flutter_l10n.GlobalMaterialLocalizations.delegate,
+    ],
     theme: ThemeData(
       colorScheme: ColorScheme.fromSeed(seedColor: panelNavy),
       useMaterial3: true,
