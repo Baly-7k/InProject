@@ -55,7 +55,17 @@ void main() {
     await tester.pump();
     expect(switchedRole, 'cliente');
 
-    await tester.scrollUntilVisible(find.text('Trabajos'), 200);
+    await tester.tap(find.byTooltip('Siguiente'));
+    await tester.pumpAndSettle();
+    expect(find.text('Postula a proyectos publicados'), findsOneWidget);
+
+    await tester.scrollUntilVisible(
+      find.text('Trabajos'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.ensureVisible(find.text('Trabajos'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Trabajos'));
     await tester.pump();
     expect(navigatedIndex, 1);
