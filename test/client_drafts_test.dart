@@ -24,6 +24,7 @@ void main() {
       requestType: ProjectRequestType.onlineQuote,
       providerType: ProjectProviderType.independent,
       department: 'Arequipa',
+      province: 'Arequipa',
       district: 'Paucarpata',
     );
     expect(details.toJson(), {
@@ -32,6 +33,7 @@ void main() {
       'serviceMode': 'cotizacion_online',
       'providerTypeTarget': 'independientes',
       'department': 'Arequipa',
+      'province': 'Arequipa',
       'district': 'Paucarpata',
     });
     expect(

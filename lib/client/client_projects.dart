@@ -39,15 +39,8 @@ class ClientProjects {
       throw StateError('Revisa el presupuesto del borrador.');
     }
     final project = _projects.doc(projectId(draft));
-    await project.firestore.runTransaction((transaction) async {
-      final existing = await transaction.get(project);
-      if (existing.exists) {
-        if (existing.data()?['clientId'] != accountId) {
-          throw StateError('El identificador del proyecto ya está en uso.');
-        }
-        return;
-      }
-      transaction.set(project, {
+    try {
+      await project.set({
         'clientId': accountId,
         'title': draft.title,
         'category': draft.category,
@@ -60,6 +53,24 @@ class ClientProjects {
         'createdAt': FieldValue.serverTimestamp(),
         'updatedAt': FieldValue.serverTimestamp(),
       });
-    });
+    } on FirebaseException catch (error) {
+      if (error.code != 'permission-denied') rethrow;
+      // Las reglas impiden reescribir createdAt. Si el envío anterior sí llegó,
+      // la lectura del documento propio confirma el resultado sin modificarlo.
+      if (!await _alreadySubmitted(project)) rethrow;
+    }
+  }
+
+  Future<bool> _alreadySubmitted(
+    DocumentReference<Map<String, dynamic>> project,
+  ) async {
+    try {
+      final existing = await project.get(
+        const GetOptions(source: Source.server),
+      );
+      return existing.data()?['clientId'] == accountId;
+    } on FirebaseException {
+      return false;
+    }
   }
 }

@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:app/main_client_preview.dart';
@@ -19,8 +19,13 @@ Future<void> choose<T>(
 
 Future<void> continueRequest(WidgetTester tester) async {
   final button = find.text('Continuar');
-  await tester.ensureVisible(button);
-  await tester.tap(button);
+  await tester.scrollUntilVisible(
+    button.hitTestable(),
+    120,
+    scrollable: find.byType(Scrollable).first,
+  );
+  await tester.pumpAndSettle();
+  await tester.tap(button.hitTestable());
   await tester.pumpAndSettle();
 }
 
@@ -57,12 +62,14 @@ void main() {
     await tester.tap(find.widgetWithText(FilterChip, 'Herrero'));
     await tester.pumpAndSettle();
     await continueRequest(tester);
-    await choose<ProjectCoverage>(tester, 'Departamental');
     await choose<String>(tester, 'Arequipa');
-    await tester.enterText(
-      find.byKey(const Key('project_district')),
-      'Paucarpata',
-    );
+    await choose<String>(tester, 'Arequipa', index: 1);
+    await choose<String>(tester, 'Paucarpata', index: 2);
+    await tester.scrollUntilVisible(find.text('Departamental'), 160);
+    await tester.ensureVisible(find.text('Departamental'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Departamental'));
+    await tester.pumpAndSettle();
     await continueRequest(tester);
     await tester.enterText(
       find.byKey(const Key('project_title')),
@@ -93,6 +100,8 @@ void main() {
       150,
       scrollable: find.byType(Scrollable).first,
     );
+    await tester.ensureVisible(find.text('Revisar solicitud'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Revisar solicitud'));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
@@ -118,6 +127,8 @@ void main() {
     await tester.scrollUntilVisible(find.text('Borrador local'), -150);
     expect(find.text('Borrador local'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('Revisar solicitud'), 150);
+    await tester.ensureVisible(find.text('Revisar solicitud'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Revisar solicitud'));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(

@@ -53,6 +53,7 @@ class ProjectRequestDetails {
   final ProjectProviderType providerType;
   bool get hasLocation =>
       department?.trim().isNotEmpty == true &&
+      province?.trim().isNotEmpty == true &&
       district?.trim().isNotEmpty == true;
 
   Map<String, Object> toJson() => {
