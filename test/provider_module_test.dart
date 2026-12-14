@@ -1,4 +1,5 @@
 import 'package:app/design/theme.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:app/provider/provider_accreditation_screen.dart';
 import 'package:app/provider/provider_catalog.dart';
 import 'package:app/provider/provider_home_tab.dart';
@@ -341,5 +342,91 @@ void main() {
     expect(find.text('Visita técnica'), findsWidgets);
     expect(find.text('Quedan 22 h'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  test('Firestore models, category matching, and provider snapshot mapping',
+      () {
+    final expiresAt = DateTime.now().add(const Duration(hours: 20));
+    final job = ProviderJobOpportunity.fromFirestore(
+      'proj_prueba_1',
+      <String, dynamic>{
+        'title': 'PRUEBA CLIENTE',
+        'category': 'Soldadura y estructuras',
+        'department': 'Arequipa',
+        'province': 'Arequipa',
+        'district': 'Paucarpata',
+        'publicLocation': 'Paucarpata, Arequipa',
+        'serviceMode': 'visita_tecnica',
+        'providerTypeTarget': 'empresas',
+        'budgetCents': 185000,
+        'expiresAt': Timestamp.fromDate(expiresAt),
+        'specialties': <String>['Montajista de estructuras'],
+      },
+    );
+
+    expect(job.id, 'proj_prueba_1');
+    expect(job.title, 'PRUEBA CLIENTE');
+    expect(job.category, 'Soldadura y estructuras');
+    expect(job.publicLocation, 'Paucarpata, Arequipa');
+    expect(job.serviceMode, 'visita_tecnica');
+    expect(job.serviceModeLabel, 'Visita técnica');
+    expect(job.providerTypeTarget, 'Empresas');
+    expect(job.budgetCents, 185000);
+    expect(job.isLiveFirestore, isTrue);
+    expect(
+      job.requirements.join(' '),
+      contains('Montajista de estructuras'),
+    );
+    expect(job.formattedBudget, contains('1850'));
+    expect(job.remainingTime, contains('h'));
+
+    final app = ProviderJobApplication.fromFirestore(
+      'proj_prueba_1',
+      <String, dynamic>{
+        'quotedAmountCents': 180000,
+        'estimatedDuration': '4 días',
+        'message': 'Incluye visita técnica y materiales base.',
+        'status': 'submitted',
+      },
+    );
+
+    expect(app.projectId, 'proj_prueba_1');
+    expect(app.quotedAmountCents, 180000);
+    expect(app.estimatedDuration, '4 días');
+    expect(app.message, 'Incluye visita técnica y materiales base.');
+    expect(app.status, 'submitted');
+
+    expect(
+      providerCategoriesMatch(
+        'Soldadura y estructuras',
+        'Carpintería, metalmecánica y estructuras',
+      ),
+      isTrue,
+    );
+    expect(
+      providerCategoriesMatch(
+        'Soldadura y estructuras',
+        'Instalaciones sanitarias y gasfitería',
+      ),
+      isFalse,
+    );
+
+    final snapshot = buildProviderSnapshot(<String, dynamic>{
+      'nombre': 'Andy',
+      'apellidoPaterno': 'Manchego',
+      'proveedor': <String, dynamic>{
+        'category': 'Carpintería, metalmecánica y estructuras',
+        'professions': <String>['Soldador', 'Herrero'],
+        'department': 'Arequipa',
+        'province': 'Arequipa',
+        'district': 'Paucarpata',
+      },
+    });
+
+    expect(snapshot['displayName'], contains('Andy'));
+    expect(snapshot['specialties'], isA<List<dynamic>>());
+    expect(snapshot['department'], 'Arequipa');
+    expect(snapshot['province'], 'Arequipa');
+    expect(snapshot['district'], 'Paucarpata');
   });
 }
