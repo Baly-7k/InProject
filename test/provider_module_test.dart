@@ -3,6 +3,7 @@ import 'package:app/provider/provider_accreditation_screen.dart';
 import 'package:app/provider/provider_catalog.dart';
 import 'package:app/provider/provider_home_tab.dart';
 import 'package:app/provider/provider_jobs_tab.dart';
+import 'package:app/provider/provider_public_profile_screen.dart';
 import 'package:app/provider/provider_rates_screen.dart';
 import 'package:app/provider/provider_wallet_help_tabs.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -172,6 +173,8 @@ void main() {
     await tester.pumpAndSettle();
 
     // Abrir detalle del primer trabajo y postular desde ahí
+    await tester.ensureVisible(find.text('Ver detalle').first);
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Ver detalle').first);
     await tester.pumpAndSettle();
     expect(find.text('Detalle del trabajo'), findsOneWidget);
@@ -196,12 +199,22 @@ void main() {
     // Regresar al listado y revisar pestaña Postuladas
     await tester.pageBack();
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Postuladas (1)'),
+      -200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.ensureVisible(find.text('Postuladas (1)'));
+    await tester.pumpAndSettle();
     expect(find.text('Postuladas (1)'), findsOneWidget);
 
     await tester.tap(find.text('Postuladas (1)'));
     await tester.pumpAndSettle();
     expect(find.text('Postulación enviada • En revisión'), findsOneWidget);
 
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Retirar postulación'));
     await tester.tap(find.text('Retirar postulación'));
     await tester.pumpAndSettle();
     expect(find.text('Postuladas (0)'), findsOneWidget);
@@ -267,6 +280,66 @@ void main() {
     );
     expect(find.text('Acreditación de Proveedor'), findsOneWidget);
     expect(find.text('Seleccionadas (1/5): Albañil'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'ProviderPublicProfileScreen and Resolver pendiente render cleanly',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: InProjectTheme.light,
+        home: const ProviderPublicProfileScreen(
+          userData: <String, dynamic>{
+            'nombre': 'Andy',
+            'apellidoPaterno': 'Manchego',
+            'walletBalanceCents': 5000,
+            'documentos': <String, dynamic>{
+              'dni_anverso': 'https://example.com/dni1.jpg',
+              'dni_reverso': 'https://example.com/dni2.jpg',
+            },
+            'proveedor': <String, dynamic>{
+              'category': 'Instalaciones eléctricas y electrónicas',
+              'professions': <String>['Electricista'],
+              'departments': <String>['Lima'],
+              'available': true,
+              'rates': <Map<String, dynamic>>[
+                <String, dynamic>{
+                  'concept': 'Jornada 8h',
+                  'unit': 'Jornada (8h)',
+                  'price': 140.0,
+                },
+              ],
+            },
+          },
+        ),
+      ),
+    );
+
+    expect(find.text('Cómo me ven los clientes'), findsOneWidget);
+    expect(find.text('Identidad Verificada'), findsOneWidget);
+    expect(find.text('Garantía de liquidez'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Jornada 8h (Jornada (8h))'),
+      250,
+    );
+    expect(find.text('Jornada 8h (Jornada (8h))'), findsOneWidget);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: InProjectTheme.light,
+        home: Scaffold(
+          body: ProviderJobsTab(
+            store: ProviderJobsDemoStore(),
+            userData: const <String, dynamic>{},
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Resolver pendiente'), findsOneWidget);
+    expect(find.text('Visita técnica'), findsWidgets);
+    expect(find.text('Quedan 22 h'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

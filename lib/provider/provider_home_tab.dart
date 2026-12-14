@@ -6,6 +6,7 @@ import '../design/brand.dart';
 import '../design/components.dart';
 import 'provider_accreditation_screen.dart';
 import 'provider_catalog.dart';
+import 'provider_public_profile_screen.dart';
 import 'provider_rates_screen.dart';
 import 'provider_storage_service.dart';
 
@@ -368,6 +369,60 @@ class _ProviderHomeTabState extends State<ProviderHomeTab> {
           ),
           const SizedBox(height: InProjectSpacing.medium),
 
+          // Tarjeta de Vista previa pública (Cómo me ven los clientes - Pág. 4 PDF)
+          ProviderBox(
+            padding: const EdgeInsets.all(InProjectSpacing.medium),
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute<void>(
+                builder: (_) => ProviderPublicProfileScreen(userData: data),
+              ),
+            ),
+            child: Row(
+              children: <Widget>[
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: InProjectColors.orange.withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(
+                    Icons.visibility_outlined,
+                    color: InProjectColors.navy,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                const Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        'Cómo me ven los clientes',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 16,
+                          color: InProjectColors.navy,
+                        ),
+                      ),
+                      SizedBox(height: 4),
+                      Text(
+                        'Previsualiza tu ficha pública, insignias, tarifas y portafolio.',
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: InProjectColors.muted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                const Icon(Icons.chevron_right, color: InProjectColors.muted),
+              ],
+            ),
+          ),
+          const SizedBox(height: InProjectSpacing.medium),
+
           // Resumen técnico con InProjectStatus
           ProviderBox(
             padding: const EdgeInsets.all(20),
@@ -413,6 +468,28 @@ class _ProviderHomeTabState extends State<ProviderHomeTab> {
                       ? '$coverageText ($districts)'
                       : coverageText,
                 ),
+                if (!hasDni || !isAccredited) ...<Widget>[
+                  const SizedBox(height: 14),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: const Color(0xFF9A5B00),
+                        side: const BorderSide(color: Color(0xFFE7C770)),
+                        backgroundColor: const Color(0xFFFFF8E6),
+                      ),
+                      onPressed: () => Navigator.push(
+                        context,
+                        MaterialPageRoute<void>(
+                          builder: (_) =>
+                              ProviderAccreditationScreen(userData: data),
+                        ),
+                      ),
+                      icon: const Icon(Icons.assignment_late_outlined),
+                      label: const Text('Resolver pendiente'),
+                    ),
+                  ),
+                ],
               ],
             ),
           ),

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../design/brand.dart';
 import '../design/components.dart';
+import 'provider_accreditation_screen.dart';
 import 'provider_catalog.dart';
 
 /// Modelo de oportunidad publicada por un cliente (alineado a `projects/{projectId}`).
@@ -13,6 +14,9 @@ class ProviderJobOpportunity {
     required this.description,
     required this.publicLocation,
     required this.publishedAgo,
+    required this.remainingTime,
+    required this.serviceMode,
+    required this.providerTypeTarget,
     required this.budgetCents,
     required this.requirements,
     this.clientLabel = 'Cliente verificado',
@@ -24,9 +28,15 @@ class ProviderJobOpportunity {
   final String description;
   final String publicLocation;
   final String publishedAgo;
+  final String remainingTime;
+  final String serviceMode;
+  final String providerTypeTarget;
   final int? budgetCents;
   final List<String> requirements;
   final String clientLabel;
+
+  String get serviceModeLabel =>
+      serviceMode == 'visita_tecnica' ? 'Visita técnica' : 'Cotización online';
 
   String get formattedBudget {
     if (budgetCents == null) return 'Por cotizar';
@@ -66,6 +76,9 @@ const List<ProviderJobOpportunity> _demoJobOpportunities =
         'Se requiere fabricación e instalación de estructura metálica liviana con cobertura de policarbonato para cochera de 18 m² y ajuste de reja corrediza.',
     publicLocation: 'Paucarpata, Arequipa',
     publishedAgo: 'Hace 2 horas',
+    remainingTime: 'Quedan 22 h',
+    serviceMode: 'visita_tecnica',
+    providerTypeTarget: 'Independientes',
     budgetCents: 48000,
     requirements: <String>[
       'Soldadura en estructura rectangular y pintura anticorrosiva',
@@ -80,7 +93,10 @@ const List<ProviderJobOpportunity> _demoJobOpportunities =
     description:
         'Actualización de tablero monofásico con llaves termomagnéticas e interruptor diferencial, más cableado e instalación de 6 puntos tomacorriente con línea a tierra.',
     publicLocation: 'Miraflores, Lima',
-    publishedAgo: 'Hoy',
+    publishedAgo: 'Hace 5 horas',
+    remainingTime: 'Quedan 19 h',
+    serviceMode: 'cotizacion_online',
+    providerTypeTarget: 'Empresas / Independientes',
     budgetCents: 35000,
     requirements: <String>[
       'Revisión de carga eléctrica y balanceo de circuitos',
@@ -95,7 +111,10 @@ const List<ProviderJobOpportunity> _demoJobOpportunities =
     description:
         'Detección de filtración en lavadero de cocina, reemplazo de trampa y mangueras de abasto, más cambio de mezcladora en baño principal.',
     publicLocation: 'Santiago de Surco, Lima',
-    publishedAgo: 'Hoy',
+    publishedAgo: 'Hace 9 horas',
+    remainingTime: 'Quedan 15 h',
+    serviceMode: 'visita_tecnica',
+    providerTypeTarget: 'Independientes',
     budgetCents: 18000,
     requirements: <String>[
       'Prueba de presión sin filtraciones después del sellado',
@@ -109,7 +128,10 @@ const List<ProviderJobOpportunity> _demoJobOpportunities =
     description:
         'Nivelación de piso existente y colocación de porcelanato 60x60 con crucetas de 2 mm, fraguado completo y remate de zócalos.',
     publicLocation: 'Yanahuara, Arequipa',
-    publishedAgo: 'Ayer',
+    publishedAgo: 'Hace 18 horas',
+    remainingTime: 'Quedan 6 h',
+    serviceMode: 'visita_tecnica',
+    providerTypeTarget: 'Empresas',
     budgetCents: null,
     requirements: <String>[
       'Cortadora de porcelanato para remates limpios en esquinas',
@@ -276,6 +298,13 @@ class _ProviderJobsTabState extends State<ProviderJobsTab> {
             return true;
           }).toList();
 
+          final parsedProfile = ProviderUserData.fromUserData(widget.userData);
+          final docs = widget.userData['documentos'] as Map<String, dynamic>? ??
+              <String, dynamic>{};
+          final hasDni = (docs['dni_anverso']?.toString().isNotEmpty ?? false) &&
+              (docs['dni_reverso']?.toString().isNotEmpty ?? false);
+          final hasPendingRequirements = !parsedProfile.accredited || !hasDni;
+
           return ListView(
             padding: const EdgeInsets.all(20),
             children: <Widget>[
@@ -289,10 +318,53 @@ class _ProviderJobsTabState extends State<ProviderJobsTab> {
               ),
               const SizedBox(height: 6),
               const Text(
-                'Explora solicitudes publicadas y envía tu propuesta técnica con presupuesto.',
+                'Los anuncios publicados tienen vigencia de 24 horas para recibir propuestas.',
                 style: TextStyle(color: InProjectColors.muted, fontSize: 14),
               ),
               const SizedBox(height: 14),
+              if (hasPendingRequirements) ...<Widget>[
+                ProviderBox(
+                  radius: 12,
+                  color: const Color(0xFFFFF8E6),
+                  borderColor: const Color(0xFFE7C770),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
+                  child: Row(
+                    children: <Widget>[
+                      const Icon(
+                        Icons.assignment_late_outlined,
+                        color: Color(0xFF9A5B00),
+                        size: 20,
+                      ),
+                      const SizedBox(width: 10),
+                      const Expanded(
+                        child: Text(
+                          'Falta completar tu documentación u oficio para postular en producción.',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: InProjectColors.navy,
+                          ),
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: () => Navigator.push(
+                          context,
+                          MaterialPageRoute<void>(
+                            builder: (_) => ProviderAccreditationScreen(
+                              userData: widget.userData,
+                            ),
+                          ),
+                        ),
+                        child: const Text('Resolver pendiente'),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 10),
+              ],
               ProviderBox(
                 radius: 12,
                 color: const Color(0xFFFFF1CB),
@@ -535,6 +607,13 @@ class _JobOpportunityCard extends StatelessWidget {
             runSpacing: 6,
             children: <Widget>[
               _SmallPill(
+                text: job.serviceModeLabel,
+                background: job.serviceMode == 'visita_tecnica'
+                    ? const Color(0xFFFFF1CB)
+                    : const Color(0xFFE8EFFA),
+                foreground: InProjectColors.navy,
+              ),
+              _SmallPill(
                 text: job.category,
                 background: const Color(0xFFEEF3FA),
                 foreground: InProjectColors.navy,
@@ -572,8 +651,12 @@ class _JobOpportunityCard extends StatelessWidget {
                 label: job.publicLocation,
               ),
               _MetaInfo(
-                icon: Icons.schedule_outlined,
-                label: job.publishedAgo,
+                icon: Icons.timer_outlined,
+                label: job.remainingTime,
+              ),
+              _MetaInfo(
+                icon: Icons.groups_outlined,
+                label: job.providerTypeTarget,
               ),
             ],
           ),
@@ -793,10 +876,23 @@ class ProviderJobDetailScreen extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    _SmallPill(
-                      text: job.category,
-                      background: const Color(0xFFEEF3FA),
-                      foreground: InProjectColors.navy,
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      children: <Widget>[
+                        _SmallPill(
+                          text: job.serviceModeLabel,
+                          background: job.serviceMode == 'visita_tecnica'
+                              ? const Color(0xFFFFF1CB)
+                              : const Color(0xFFE8EFFA),
+                          foreground: InProjectColors.navy,
+                        ),
+                        _SmallPill(
+                          text: job.category,
+                          background: const Color(0xFFEEF3FA),
+                          foreground: InProjectColors.navy,
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 12),
                     Text(
@@ -817,12 +913,16 @@ class ProviderJobDetailScreen extends StatelessWidget {
                           label: job.publicLocation,
                         ),
                         _MetaInfo(
-                          icon: Icons.verified_user_outlined,
-                          label: job.clientLabel,
+                          icon: Icons.timer_outlined,
+                          label: '${job.remainingTime} (24h)',
                         ),
                         _MetaInfo(
-                          icon: Icons.schedule_outlined,
-                          label: job.publishedAgo,
+                          icon: Icons.groups_outlined,
+                          label: job.providerTypeTarget,
+                        ),
+                        _MetaInfo(
+                          icon: Icons.verified_user_outlined,
+                          label: job.clientLabel,
                         ),
                       ],
                     ),
