@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -5,8 +6,9 @@ import 'package:google_sign_in/google_sign_in.dart';
 
 import '../main.dart';
 import '../client/client_area.dart';
+import '../design/brand.dart';
 import '../profile.dart';
-import '../provider/provider_home_tab.dart';
+import '../provider/dashboard.dart';
 
 class CustomDashboard extends StatefulWidget {
   final String initialRole;
@@ -26,6 +28,7 @@ class CustomDashboard extends StatefulWidget {
 
 class _CustomDashboardState extends State<CustomDashboard> {
   late String _currentRole;
+  late List<String> _latestRoles;
   int _selectedIndex = 0;
 
   bool get _isAdmin => _currentRole == 'admin';
@@ -34,6 +37,7 @@ class _CustomDashboardState extends State<CustomDashboard> {
   void initState() {
     super.initState();
     _currentRole = widget.initialRole;
+    _latestRoles = _normalizedRoles(widget.userData);
   }
 
   // ---------------------------------------------------------------------------
@@ -68,9 +72,7 @@ class _CustomDashboardState extends State<CustomDashboard> {
       return;
     }
 
-    final roles = _normalizedRoles(widget.userData);
-
-    if (!roles.contains(newRole)) {
+    if (!_latestRoles.contains(newRole)) {
       return;
     }
 
@@ -78,6 +80,32 @@ class _CustomDashboardState extends State<CustomDashboard> {
       _currentRole = newRole;
       _selectedIndex = 0;
     });
+  }
+
+  Future<void> _activateProviderRole() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+    try {
+      await FirebaseFirestore.instance.collection('users').doc(user.uid).set(
+        <String, dynamic>{
+          'roles': FieldValue.arrayUnion(<String>['proveedor']),
+        },
+        SetOptions(merge: true),
+      );
+      if (!mounted) return;
+      if (!_latestRoles.contains('proveedor')) {
+        _latestRoles = <String>[..._latestRoles, 'proveedor'];
+      }
+      _changeRole('proveedor');
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('¡Modo Proveedor activado!')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('No se pudo activar Modo Proveedor: $e')),
+      );
+    }
   }
 
   // ---------------------------------------------------------------------------
@@ -146,7 +174,6 @@ class _CustomDashboardState extends State<CustomDashboard> {
   // ---------------------------------------------------------------------------
   // BUILD PRINCIPAL
   // ---------------------------------------------------------------------------
-
   @override
   Widget build(BuildContext context) {
     final uid = FirebaseAuth.instance.currentUser?.uid;
@@ -179,6 +206,7 @@ class _CustomDashboardState extends State<CustomDashboard> {
         final currentData = snapshot.data?.data() ?? widget.userData;
 
         final currentRoles = _normalizedRoles(currentData);
+        _latestRoles = currentRoles;
 
         // El administrador tiene prioridad.
         if (currentRoles.contains('admin') && _currentRole != 'admin') {
@@ -205,10 +233,13 @@ class _CustomDashboardState extends State<CustomDashboard> {
         }
 
         final imageUrl = currentData['imagen']?.toString() ?? '';
-
-        final ImageProvider? profileImage = imageUrl.startsWith('https://')
-            ? NetworkImage(imageUrl)
-            : null;
+        ImageProvider? profileImage;
+        if (imageUrl.startsWith('https://') || imageUrl.startsWith('http://')) {
+          profileImage = NetworkImage(imageUrl);
+        } else if (imageUrl.isNotEmpty) {
+          // ignore: empty_catches
+          try { profileImage = MemoryImage(base64Decode(imageUrl)); } catch (e) {}
+        }
 
         final userName = currentData['nombre']?.toString() ?? 'Usuario';
 
@@ -218,7 +249,8 @@ class _CustomDashboardState extends State<CustomDashboard> {
 
         return Scaffold(
           appBar: AppBar(
-            backgroundColor: const Color(0xFFF5A623),
+            backgroundColor: InProjectColors.navy,
+            foregroundColor: Colors.white,
             title: Row(
               children: [
                 CircleAvatar(
@@ -226,7 +258,7 @@ class _CustomDashboardState extends State<CustomDashboard> {
                   backgroundImage: profileImage,
                   backgroundColor: Colors.white,
                   child: profileImage == null
-                      ? const Icon(Icons.person, color: Colors.grey)
+                      ? const Icon(Icons.person, color: InProjectColors.navy)
                       : null,
                 ),
                 const SizedBox(width: 10),
@@ -245,7 +277,8 @@ class _CustomDashboardState extends State<CustomDashboard> {
                       displayedRole.toUpperCase(),
                       style: const TextStyle(
                         fontSize: 12,
-                        color: Colors.white70,
+                        color: InProjectColors.orange,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ],
@@ -259,13 +292,16 @@ class _CustomDashboardState extends State<CustomDashboard> {
                   if (value == 'logout') {
                     _logout();
                   }
-
+                  if (value == 'activate_provider') {
+                    _activateProviderRole();
+                  }
                   if (value.startsWith('rol_')) {
                     _changeRole(value.replaceFirst('rol_', ''));
                   }
                 },
                 itemBuilder: (context) {
                   final items = <PopupMenuEntry<String>>[];
+                  final hasProviderRole = currentRoles.contains('proveedor');
 
                   // Cambiar de modalidad.
                   if (!_isAdmin && !currentRoles.contains('admin')) {
@@ -282,6 +318,17 @@ class _CustomDashboardState extends State<CustomDashboard> {
                           ),
                         );
                       }
+                    }
+                    if (!hasProviderRole) {
+                      items.add(
+                        const PopupMenuItem(
+                          value: 'activate_provider',
+                          child: Text(
+                            'Activar Modo Proveedor',
+                            style: TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                      );
                     }
                   }
 
@@ -325,7 +372,7 @@ class _CustomDashboardState extends State<CustomDashboard> {
                         ? const Icon(Icons.person, size: 40, color: Colors.grey)
                         : null,
                   ),
-                  decoration: const BoxDecoration(color: Color(0xFFF5A623)),
+                  decoration: const BoxDecoration(color: InProjectColors.navy),
                 ),
 
                 if (_isAdmin) ...[
@@ -410,14 +457,16 @@ class _CustomDashboardState extends State<CustomDashboard> {
           // NAVEGACIÓN INFERIOR
           // -----------------------------------------------------------------
           bottomNavigationBar: BottomNavigationBar(
+            type: BottomNavigationBarType.fixed,
+            backgroundColor: Colors.white,
             currentIndex: _selectedIndex.clamp(0, _isAdmin ? 2 : 3),
             onTap: (index) {
               setState(() {
                 _selectedIndex = index;
               });
             },
-            selectedItemColor: const Color(0xFFF5A623),
-            unselectedItemColor: Colors.grey,
+            selectedItemColor: InProjectColors.navy,
+            unselectedItemColor: InProjectColors.muted,
             items: _isAdmin
                 ? const [
                     BottomNavigationBarItem(
@@ -435,19 +484,23 @@ class _CustomDashboardState extends State<CustomDashboard> {
                   ]
                 : const [
                     BottomNavigationBarItem(
-                      icon: Icon(Icons.home),
+                      icon: Icon(Icons.home_outlined),
+                      activeIcon: Icon(Icons.home),
                       label: 'Inicio',
                     ),
                     BottomNavigationBarItem(
-                      icon: Icon(Icons.work),
+                      icon: Icon(Icons.work_outline),
+                      activeIcon: Icon(Icons.work),
                       label: 'Trabajos',
                     ),
                     BottomNavigationBarItem(
-                      icon: Icon(Icons.wallet),
+                      icon: Icon(Icons.account_balance_wallet_outlined),
+                      activeIcon: Icon(Icons.account_balance_wallet),
                       label: 'Billetera',
                     ),
                     BottomNavigationBarItem(
-                      icon: Icon(Icons.help),
+                      icon: Icon(Icons.help_outline),
+                      activeIcon: Icon(Icons.help),
                       label: 'Ayuda',
                     ),
                   ],
@@ -481,22 +534,18 @@ class _CustomDashboardState extends State<CustomDashboard> {
 
     // MODO PROVEEDOR
     if (_currentRole == 'proveedor') {
-      if (_selectedIndex == 0) {
-        return ProviderHomeTab(
-          userData: currentData,
-          userRoles: currentRoles,
-          onNavigateTab: (index) {
-            if (!mounted) return;
-
-            setState(() {
-              _selectedIndex = index.clamp(0, 3);
-            });
-          },
-          onSwitchRole: _changeRole,
-        );
-      }
-
-      return _ProviderSectionPlaceholder(selectedIndex: _selectedIndex);
+      return ProviderModuleView(
+        selectedIndex: _selectedIndex,
+        userData: currentData,
+        userRoles: currentRoles,
+        onNavigateTab: (index) {
+          if (!mounted) return;
+          setState(() {
+            _selectedIndex = index.clamp(0, 3);
+          });
+        },
+        onSwitchRole: _changeRole,
+      );
     }
 
     // MODO CLIENTE
@@ -505,59 +554,6 @@ class _CustomDashboardState extends State<CustomDashboard> {
       userName: currentData['nombre']?.toString() ?? 'Usuario',
       accountId: uid,
       onNavigate: (index) => setState(() => _selectedIndex = index),
-    );
-  }
-}
-
-// -----------------------------------------------------------------------------
-// SECCIÓN PROVEEDOR: PESTAÑAS PENDIENTES DE CONECTAR
-// -----------------------------------------------------------------------------
-
-class _ProviderSectionPlaceholder extends StatelessWidget {
-  final int selectedIndex;
-
-  const _ProviderSectionPlaceholder({required this.selectedIndex});
-
-  @override
-  Widget build(BuildContext context) {
-    final titles = ['Inicio', 'Trabajos', 'Billetera', 'Ayuda'];
-
-    final descriptions = [
-      'Consulta tu panel de proveedor.',
-      'Aquí se mostrarán tus trabajos y solicitudes.',
-      'Aquí podrás consultar tu billetera.',
-      'Aquí encontrarás ayuda y soporte.',
-    ];
-
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(
-              Icons.construction_outlined,
-              size: 52,
-              color: Color(0xFF16345B),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              titles[selectedIndex],
-              style: const TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.bold,
-                color: Color(0xFF16345B),
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              descriptions[selectedIndex],
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: Colors.grey),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -10,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../design/brand.dart';
 import 'provider_catalog.dart';
+import 'provider_storage_service.dart';
 
 /// Pantalla de gestión de tarifas estándar y portafolio de obras del proveedor.
 class ProviderPortfolioRatesScreen extends StatefulWidget {
@@ -32,19 +32,9 @@ class _ProviderPortfolioRatesScreenState
   @override
   void initState() {
     super.initState();
-    final rawRates =
-        widget.userData['providerRates'] as List<dynamic>? ?? <dynamic>[];
-    _rates = rawRates
-        .whereType<Map<String, dynamic>>()
-        .map(ProviderRate.fromMap)
-        .toList();
-
-    final rawPortfolio =
-        widget.userData['providerPortfolio'] as List<dynamic>? ?? <dynamic>[];
-    _portfolio = rawPortfolio
-        .whereType<Map<String, dynamic>>()
-        .map(PortfolioItem.fromMap)
-        .toList();
+    final parsed = ProviderUserData.fromUserData(widget.userData);
+    _rates = List<ProviderRate>.from(parsed.rates);
+    _portfolio = List<PortfolioItem>.from(parsed.portfolio);
   }
 
   Future<void> _persistChanges({String? successMessage}) async {
@@ -53,14 +43,27 @@ class _ProviderPortfolioRatesScreenState
     if (user == null) return;
     setState(() => _isSaving = true);
     try {
+      final serializedRates = _rates.map((r) => r.toMap()).toList();
+      final serializedPortfolio = _portfolio.map((p) => p.toMap()).toList();
+
       await FirebaseFirestore.instance.collection('users').doc(user.uid).set(
         <String, dynamic>{
-          'providerRates': _rates.map((r) => r.toMap()).toList(),
-          'providerPortfolio': _portfolio.map((p) => p.toMap()).toList(),
+          'proveedor': <String, dynamic>{
+            'rates': serializedRates,
+            'portfolio': serializedPortfolio,
+          },
           'updatedAt': FieldValue.serverTimestamp(),
         },
         SetOptions(merge: true),
       );
+
+      await syncPublicProviderProfile(
+        user: user,
+        userData: widget.userData,
+        tariffs: serializedRates,
+        portfolio: serializedPortfolio,
+      );
+
       if (!mounted) return;
       if (successMessage != null) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -98,22 +101,70 @@ class _ProviderPortfolioRatesScreenState
   Future<void> _addPortfolioWork(ImageSource source) async {
     final picked = await _picker.pickImage(
       source: source,
-      imageQuality: 30,
-      maxWidth: 800,
+      imageQuality: 65,
+      maxWidth: 1200,
     );
     if (picked == null || !mounted) return;
 
-    final bytes = await File(picked.path).readAsBytes();
-    final encoded = base64Encode(bytes);
+    final file = File(picked.path);
+    final size = await file.length();
+    if (size >= providerMaxImageBytes) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'La imagen supera el límite de 10 MB permitido en Storage.',
+          ),
+        ),
+      );
+      return;
+    }
+
+    final bytes = await file.readAsBytes();
     if (!mounted) return;
 
-    final item = await showDialog<PortfolioItem>(
+    final draft = await showDialog<_PortfolioDraft>(
       context: context,
-      builder: (_) => _PortfolioItemDialog(bytes: bytes, encoded: encoded),
+      builder: (_) => _PortfolioItemDialog(bytes: bytes),
     );
 
-    if (item == null || !mounted) return;
-    setState(() => _portfolio.add(item));
+    if (draft == null || !mounted) return;
+
+    String imageUrl = '';
+    if (Firebase.apps.isNotEmpty) {
+      final user = FirebaseAuth.instance.currentUser;
+      if (user == null) return;
+      setState(() => _isSaving = true);
+      try {
+        final fileName = 'obra_${DateTime.now().millisecondsSinceEpoch}.jpg';
+        imageUrl = await uploadOrKeepProviderImage(
+          pickedFile: file,
+          existingValue: '',
+          uid: user.uid,
+          storagePath: 'users/${user.uid}/documents/portfolio/$fileName',
+          originalName: fileName,
+        );
+      } catch (e) {
+        if (mounted) {
+          setState(() => _isSaving = false);
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Error al subir imagen a Storage: $e')),
+          );
+        }
+        return;
+      }
+    }
+
+    if (!mounted) return;
+    setState(() {
+      _portfolio.add(
+        PortfolioItem(
+          title: draft.title,
+          description: draft.description,
+          imageUrl: imageUrl,
+        ),
+      );
+    });
     await _persistChanges(successMessage: 'Obra agregada a tu portafolio.');
   }
 
@@ -323,18 +374,11 @@ class _ProviderPortfolioRatesScreenState
                   ),
                   itemBuilder: (context, index) {
                     final item = _portfolio[index];
-                    Widget photoWidget;
-                    try {
-                      photoWidget = Image.memory(
-                        base64Decode(item.imageBase64),
-                        fit: BoxFit.cover,
-                        width: double.infinity,
-                      );
-                    } catch (_) {
-                      photoWidget = const Center(
-                        child: Icon(Icons.broken_image_outlined, size: 40),
-                      );
-                    }
+                    final photoWidget = buildProviderImageWidget(
+                      item.imageUrl,
+                      fit: BoxFit.cover,
+                      width: double.infinity,
+                    );
 
                     return ProviderBox(
                       child: Column(
@@ -361,12 +405,16 @@ class _ProviderPortfolioRatesScreenState
                                       onPressed: _isSaving
                                           ? null
                                           : () async {
+                                              final removed = _portfolio[index];
                                               setState(
                                                 () => _portfolio.removeAt(index),
                                               );
                                               await _persistChanges(
                                                 successMessage:
                                                     'Foto eliminada del portafolio.',
+                                              );
+                                              await deleteStorageUrlSilently(
+                                                removed.imageUrl,
                                               );
                                             },
                                     ),
@@ -540,11 +588,17 @@ class _RateFormDialogState extends State<_RateFormDialog> {
   }
 }
 
+class _PortfolioDraft {
+  const _PortfolioDraft({required this.title, required this.description});
+
+  final String title;
+  final String description;
+}
+
 class _PortfolioItemDialog extends StatefulWidget {
-  const _PortfolioItemDialog({required this.bytes, required this.encoded});
+  const _PortfolioItemDialog({required this.bytes});
 
   final Uint8List bytes;
-  final String encoded;
 
   @override
   State<_PortfolioItemDialog> createState() => _PortfolioItemDialogState();
@@ -607,10 +661,9 @@ class _PortfolioItemDialogState extends State<_PortfolioItemDialog> {
             final title = _titleCtrl.text.trim();
             Navigator.pop(
               context,
-              PortfolioItem(
+              _PortfolioDraft(
                 title: title.isEmpty ? 'Obra realizada' : title,
                 description: _descCtrl.text.trim(),
-                imageBase64: widget.encoded,
               ),
             );
           },
