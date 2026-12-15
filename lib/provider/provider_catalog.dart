@@ -233,28 +233,104 @@ class ProviderRate {
 }
 
 /// Elemento del portafolio de obras realizadas por el proveedor.
+/// Almacena únicamente la URL de descarga de Firebase Storage (con lectura
+/// compatible hacia atrás si existiera `imageBase64` heredado).
 class PortfolioItem {
   const PortfolioItem({
     required this.title,
     required this.description,
-    required this.imageBase64,
+    required this.imageUrl,
   });
 
   final String title;
   final String description;
-  final String imageBase64;
+  final String imageUrl;
 
   factory PortfolioItem.fromMap(Map<String, dynamic> map) {
     return PortfolioItem(
       title: map['title']?.toString() ?? 'Obra realizada',
       description: map['description']?.toString() ?? '',
-      imageBase64: map['imageBase64']?.toString() ?? '',
+      imageUrl: (map['imageUrl'] ?? map['imageBase64'])?.toString() ?? '',
     );
   }
 
   Map<String, dynamic> toMap() => <String, dynamic>{
         'title': title,
         'description': description,
-        'imageBase64': imageBase64,
+        'imageUrl': imageUrl,
       };
+}
+
+/// Lectura unificada de datos del proveedor desde `users/{uid}` compatible tanto
+/// con la estructura anidada `proveedor.*` (permitida en `firebase.rules`)
+/// como con campos raíz heredados (`provider*`).
+class ProviderUserData {
+  ProviderUserData._({
+    required this.category,
+    required this.professions,
+    required this.coverageAllPeru,
+    required this.departments,
+    required this.districts,
+    required this.accredited,
+    required this.available,
+    required this.rates,
+    required this.portfolio,
+  });
+
+  factory ProviderUserData.fromUserData(Map<String, dynamic> data) {
+    final nested = data['proveedor'] is Map<String, dynamic>
+        ? data['proveedor'] as Map<String, dynamic>
+        : (data['proveedor'] is Map
+            ? Map<String, dynamic>.from(data['proveedor'] as Map)
+            : const <String, dynamic>{});
+
+    final rawProfessions =
+        nested['professions'] ?? data['providerProfessions'] ?? <dynamic>[];
+    final rawDepartments =
+        nested['departments'] ?? data['providerDepartments'] ?? <dynamic>[];
+    final rawRates = nested['rates'] ?? data['providerRates'] ?? <dynamic>[];
+    final rawPortfolio =
+        nested['portfolio'] ?? data['providerPortfolio'] ?? <dynamic>[];
+
+    return ProviderUserData._(
+      category: (nested['category'] ?? data['providerCategory'])?.toString(),
+      professions: rawProfessions is List
+          ? rawProfessions.map((e) => e.toString()).toList()
+          : <String>[],
+      coverageAllPeru: (nested['coverageAllPeru'] ??
+              data['providerCoverageAllPeru']) ==
+          true,
+      departments: rawDepartments is List
+          ? rawDepartments.map((e) => e.toString()).toList()
+          : <String>[],
+      districts:
+          (nested['districts'] ?? data['providerDistricts'])?.toString() ?? '',
+      accredited:
+          (nested['accredited'] ?? data['providerAccredited']) == true,
+      available:
+          (nested['available'] ?? data['providerAvailable']) as bool? ?? true,
+      rates: rawRates is List
+          ? rawRates
+              .whereType<Map>()
+              .map((m) => ProviderRate.fromMap(Map<String, dynamic>.from(m)))
+              .toList()
+          : <ProviderRate>[],
+      portfolio: rawPortfolio is List
+          ? rawPortfolio
+              .whereType<Map>()
+              .map((m) => PortfolioItem.fromMap(Map<String, dynamic>.from(m)))
+              .toList()
+          : <PortfolioItem>[],
+    );
+  }
+
+  final String? category;
+  final List<String> professions;
+  final bool coverageAllPeru;
+  final List<String> departments;
+  final String districts;
+  final bool accredited;
+  final bool available;
+  final List<ProviderRate> rates;
+  final List<PortfolioItem> portfolio;
 }

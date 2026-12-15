@@ -54,6 +54,13 @@ const demoCandidates = [
 ];
 
 class DemoApplicationStore extends ChangeNotifier {
+  DemoApplicationStore({
+    this.projectTitle = 'Techo metálico y rejas de cochera',
+    this.projectLocation = 'Paucarpata, Arequipa',
+  });
+
+  final String projectTitle;
+  final String projectLocation;
   final Set<String> _discarded = {};
   String? _selectedId;
   String? get selectedId => _selectedId;
@@ -97,48 +104,172 @@ void openDemoApplications(BuildContext context) {
   );
 }
 
+class _CandidateSummary extends StatelessWidget {
+  const _CandidateSummary(this.candidate);
+  final DemoCandidate candidate;
+
+  @override
+  Widget build(BuildContext context) {
+    final names = candidate.name.split(' ');
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            CircleAvatar(
+              radius: 24,
+              backgroundColor: panelNavy,
+              foregroundColor: Colors.white,
+              child: Text(
+                names.first[0] + names.last[0],
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    candidate.name,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 16,
+                      color: panelNavy,
+                    ),
+                  ),
+                  Text(
+                    candidate.specialty,
+                    style: const TextStyle(fontSize: 13),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 12,
+          runSpacing: 6,
+          children: [
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.star_rounded,
+                  color: Color(0xFFDC8300),
+                  size: 19,
+                ),
+                Text(' ${candidate.rating} (${candidate.reviews})'),
+              ],
+            ),
+            Text(
+              candidate.location,
+              style: const TextStyle(color: Color(0xFF465870), fontSize: 13),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: const Color(0xFFF5F7FA),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Row(
+            children: [
+              const Expanded(child: Text('Propuesta')),
+              Text(
+                'S/ ${candidate.price.toStringAsFixed(2)}',
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: panelNavy,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _DemoScaffold extends StatelessWidget {
   const _DemoScaffold({required this.title, required this.child});
   final String title;
   final Widget child;
   @override
-  Widget build(BuildContext context) => Scaffold(
-    backgroundColor: panelBackground,
-    appBar: AppBar(
-      title: Text(title),
-      backgroundColor: panelNavy,
-      foregroundColor: Colors.white,
-    ),
-    body: Column(
-      children: [
-        const ColoredBox(
-          color: Color(0xFFFFF1CB),
-          child: Padding(
-            padding: EdgeInsets.all(12),
-            child: SizedBox(
-              width: double.infinity,
-              child: Text(
-                'Demostración · Datos de ejemplo\nSin contratación ni pagos reales',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: panelNavy, fontSize: 12),
-              ),
-            ),
+  Widget build(BuildContext context) => Theme(
+    data: ThemeData(
+      fontFamily: 'Manrope',
+      colorScheme: ColorScheme.fromSeed(seedColor: panelNavy)
+          .copyWith(primary: panelNavy),
+      textTheme: const TextTheme(
+        bodyMedium: TextStyle(
+          fontSize: 14,
+          height: 1.4,
+          color: Color(0xFF465870),
+        ),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          minimumSize: const Size(0, 48),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
           ),
         ),
-        Expanded(child: child),
-      ],
+      ),
+      cardTheme: CardThemeData(
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: const BorderSide(color: Color(0xFFDDE4ED)),
+        ),
+      ),
+    ),
+    child: Scaffold(
+      backgroundColor: panelBackground,
+      appBar: AppBar(
+        title: Text(
+          title,
+          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+        ),
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
+        foregroundColor: panelNavy,
+        actions: const [
+          Padding(
+            padding: EdgeInsets.only(right: 16),
+            child: Text(
+              'Demo',
+              style: TextStyle(fontSize: 12, color: Color(0xFF526578)),
+            ),
+          ),
+        ],
+      ),
+      body: SafeArea(top: false, child: child),
     ),
   );
 }
 
 class DemoApplicationsPage extends StatefulWidget {
-  const DemoApplicationsPage({super.key});
+  const DemoApplicationsPage({
+    super.key,
+    this.projectTitle = 'Techo metálico y rejas de cochera',
+    this.projectLocation = 'Paucarpata, Arequipa',
+  });
+  final String projectTitle;
+  final String projectLocation;
   @override
   State<DemoApplicationsPage> createState() => _DemoApplicationsPageState();
 }
 
 class _DemoApplicationsPageState extends State<DemoApplicationsPage> {
-  final _store = DemoApplicationStore();
+  late final _store = DemoApplicationStore(
+    projectTitle: widget.projectTitle,
+    projectLocation: widget.projectLocation,
+  );
   @override
   void dispose() {
     _store.dispose();
@@ -180,153 +311,69 @@ class _DemoApplicationsPageState extends State<DemoApplicationsPage> {
 
   @override
   Widget build(BuildContext context) => _DemoScaffold(
-    title: 'Postulaciones del proyecto',
+    title: 'Postulaciones',
     child: AnimatedBuilder(
       animation: _store,
       builder: (context, _) => ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          const Text(
-            'Techo metálico y rejas de cochera',
-            style: TextStyle(
-              fontSize: 23,
-              fontWeight: FontWeight.bold,
+          Text(
+            widget.projectTitle,
+            style: const TextStyle(
               color: panelNavy,
+              fontWeight: FontWeight.w700,
+              fontSize: 21,
             ),
           ),
-          const SizedBox(height: 8),
-          const Text('Proyecto de ejemplo · Paucarpata, Arequipa'),
-          const SizedBox(height: 20),
+          const SizedBox(height: 4),
+          Text(widget.projectLocation),
+          const SizedBox(height: 18),
           Text(
             'Postulantes (${_store.candidates.length})',
-            style: const TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-              color: panelNavy,
-            ),
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
           ),
-          const SizedBox(height: 8),
-          const Text(
-            'Compara las propuestas y revisa el perfil antes de elegir.',
-          ),
-          const SizedBox(height: 16),
-          if (_store.candidates.isEmpty) ...[
-            const Padding(
-              padding: EdgeInsets.all(24),
-              child: Text(
-                'No quedan propuestas en esta demostración.',
-                textAlign: TextAlign.center,
-              ),
-            ),
+          const SizedBox(height: 12),
+          if (_store.candidates.isEmpty)
             OutlinedButton(
               onPressed: _store.reset,
               child: const Text('Restablecer demostración'),
             ),
-          ],
           for (final candidate in _store.candidates)
-            Card(
-              color: Colors.white,
-              margin: const EdgeInsets.only(bottom: 16),
-              child: Padding(
-                padding: const EdgeInsets.all(18),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const CircleAvatar(
-                          backgroundColor: panelOrange,
-                          foregroundColor: panelNavy,
-                          child: Icon(Icons.engineering_outlined),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                candidate.name,
-                                style: const TextStyle(
-                                  fontSize: 17,
-                                  fontWeight: FontWeight.bold,
-                                  color: panelNavy,
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(candidate.specialty),
-                              const SizedBox(height: 6),
-                              Text(
-                                '★ ${candidate.rating} (${candidate.reviews} opiniones de ejemplo)',
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  color: Color(0xFF65758D),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
+            _DemoSection(
+              title: '',
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _CandidateSummary(candidate),
+                  if (_store.selectedId == candidate.id)
+                    const Text(
+                      'Seleccionado en esta demostración',
+                      style: TextStyle(color: Color(0xFF087A51)),
                     ),
-                    const SizedBox(height: 14),
-                    Text(
-                      'Propuesta: S/ ${candidate.price.toStringAsFixed(2)}',
-                      style: const TextStyle(
-                        color: Color(0xFF087A51),
-                        fontSize: 19,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    if (_store.selectedId == candidate.id)
-                      const Padding(
-                        padding: EdgeInsets.only(top: 8),
-                        child: Text(
-                          'Seleccionado en esta demostración',
-                          style: TextStyle(
-                            color: Color(0xFF087A51),
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                    const SizedBox(height: 12),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        FilledButton(
-                          onPressed: () => Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) => DemoProfessionalPage(
-                                candidate: candidate,
-                                store: _store,
-                              ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      FilledButton(
+                        onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => DemoProfessionalPage(
+                              candidate: candidate,
+                              store: _store,
                             ),
                           ),
-                          child: const Text('Ver perfil'),
                         ),
-                        OutlinedButton(
-                          onPressed: _store.selectedId == candidate.id
-                              ? null
-                              : () => Navigator.of(context).push(
-                                  MaterialPageRoute<void>(
-                                    builder: (_) => DemoSelectionPage(
-                                      candidate: candidate,
-                                      store: _store,
-                                    ),
-                                  ),
-                                ),
-                          child: const Text('Revisar propuesta'),
-                        ),
-                        TextButton(
-                          onPressed: _store.selectedId == candidate.id
-                              ? null
-                              : () => _discard(candidate),
-                          child: const Text('Descartar'),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
+                        child: const Text('Ver perfil'),
+                      ),
+                      TextButton(
+                        onPressed: _store.selectedId == candidate.id
+                            ? null
+                            : () => _discard(candidate),
+                        child: const Text('Descartar'),
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ),
         ],
@@ -351,74 +398,47 @@ class DemoProfessionalPage extends StatelessWidget {
       builder: (context, _) => ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          const CircleAvatar(
-            radius: 35,
-            backgroundColor: panelOrange,
-            foregroundColor: panelNavy,
-            child: Icon(Icons.engineering_outlined, size: 38),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            candidate.name,
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: 25,
-              fontWeight: FontWeight.bold,
-              color: panelNavy,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(candidate.specialty, textAlign: TextAlign.center),
-          const SizedBox(height: 6),
-          Text(candidate.location, textAlign: TextAlign.center),
-          const SizedBox(height: 6),
-          Text(
-            '★ ${candidate.rating} · ${candidate.reviews} opiniones de ejemplo',
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 24),
-          const _DemoSection(
-            title: 'Cuadrilla y oficios disponibles',
-            child: Text(
-              'Ejemplo de equipo para este servicio:\n• 2 ayudantes: S/ 60 por día cada uno.\n• 1 operario de corte: S/ 90 por día.\nLa cuadrilla no está incluida automáticamente en la propuesta.',
-            ),
-          ),
+          _DemoSection(title: '', child: _CandidateSummary(candidate)),
           _DemoSection(
             title: 'Tarifas de referencia',
-            child: Text(
-              'Jornada (8 horas): S/ ${candidate.dailyRate.toStringAsFixed(2)}\nPunto de soldadura: S/ 35.00\nMetro de estructura: S/ 45.00\nValores ilustrativos; no constituyen una cotización real.',
-            ),
-          ),
-          _DemoSection(
-            title: 'Trabajos anteriores · ejemplos',
-            child: Wrap(
-              spacing: 10,
-              runSpacing: 10,
+            child: Column(
               children: [
-                for (final item in [
-                  'Techo metálico',
-                  'Rejas de cochera',
-                  'Estructuras de nave',
+                for (final rate in [
+                  ('Jornada de 8 horas', candidate.dailyRate),
+                  ('Punto de soldadura', 35),
+                  ('Metro de estructura', 45),
                 ])
-                  Chip(
-                    avatar: const Icon(Icons.construction_outlined, size: 18),
-                    label: Text(item),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    child: Row(
+                      children: [
+                        Expanded(child: Text(rate.$1)),
+                        Text(
+                          'S/ ${rate.$2}',
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                      ],
+                    ),
                   ),
               ],
             ),
           ),
           const _DemoSection(
-            title: 'Opinión de ejemplo',
+            title: 'Cuadrilla disponible',
             child: Text(
-              '“Cumplió con los tiempos y entregó el trabajo con buenos acabados.”\nComentario ilustrativo para revisar el diseño de la ficha.',
+              '2 ayudantes · S/ 60 por día cada uno\n1 operario · S/ 90 por día\n\nSe cotizan por separado.',
             ),
           ),
-          Text(
-            'Propuesta para el proyecto: S/ ${candidate.price.toStringAsFixed(2)}',
-            style: const TextStyle(
-              fontSize: 19,
-              fontWeight: FontWeight.bold,
-              color: panelNavy,
+          const _DemoSection(
+            title: 'Trabajos anteriores',
+            child: Text(
+              'Techo metálico · Rejas de cochera · Estructuras de nave',
+            ),
+          ),
+          const _DemoSection(
+            title: 'Opinión de ejemplo',
+            child: Text(
+              '“Cumplió con los tiempos y entregó el trabajo con buenos acabados.”',
             ),
           ),
           const SizedBox(height: 16),
@@ -444,7 +464,7 @@ class DemoProfessionalPage extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           const Text(
-            'Seleccionar una propuesta aquí no contrata al profesional ni genera cobros.',
+            'Simulación sin contratación ni cobros.',
             textAlign: TextAlign.center,
             style: TextStyle(color: Color(0xFF65758D), height: 1.5),
           ),
@@ -461,21 +481,23 @@ class _DemoSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Card(
     color: Colors.white,
-    margin: const EdgeInsets.only(bottom: 16),
+    margin: const EdgeInsets.only(bottom: 12),
     child: Padding(
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.all(15),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            title,
-            style: const TextStyle(
-              fontSize: 17,
-              fontWeight: FontWeight.bold,
-              color: panelNavy,
+          if (title.isNotEmpty) ...[
+            Text(
+              title,
+              style: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+                color: panelNavy,
+              ),
             ),
-          ),
-          const SizedBox(height: 12),
+            const SizedBox(height: 12),
+          ],
           child,
         ],
       ),
@@ -524,9 +546,7 @@ class _DemoSelectionPageState extends State<DemoSelectionPage> {
             'Elegiste la propuesta de ${widget.candidate.name}. Puedes volver a la lista y comparar otras opciones.',
           ),
           const SizedBox(height: 12),
-          const Text(
-            'No se envió ninguna notificación, no se contrató al profesional y no se realizó ningún pago. Al salir de la demostración, esta selección se reinicia.',
-          ),
+          const Text('La selección se reinicia al salir de la demo.'),
           const SizedBox(height: 24),
           FilledButton(
             onPressed: () => Navigator.of(context).popUntil(
@@ -539,16 +559,16 @@ class _DemoSelectionPageState extends State<DemoSelectionPage> {
           const Text(
             'Revisa tu elección',
             style: TextStyle(
-              fontSize: 25,
+              fontSize: 21,
               fontWeight: FontWeight.bold,
               color: panelNavy,
             ),
           ),
           const SizedBox(height: 20),
-          const _DemoSection(
-            title: 'Proyecto de ejemplo',
+          _DemoSection(
+            title: 'Proyecto',
             child: Text(
-              'Techo metálico y rejas de cochera\nPaucarpata, Arequipa',
+              '${widget.store.projectTitle}\n${widget.store.projectLocation}',
             ),
           ),
           _DemoSection(
@@ -560,7 +580,7 @@ class _DemoSelectionPageState extends State<DemoSelectionPage> {
           _DemoSection(
             title: 'Monto propuesto',
             child: Text(
-              'S/ ${widget.candidate.price.toStringAsFixed(2)}\nNo se realizará ningún cobro. No incluye automáticamente ayudantes ni servicios adicionales.',
+              'S/ ${widget.candidate.price.toStringAsFixed(2)}\nLa cuadrilla y los servicios adicionales se cotizan aparte.',
             ),
           ),
           if (widget.store.selectedId != null &&

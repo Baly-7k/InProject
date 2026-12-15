@@ -9,6 +9,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import 'firebase_options.dart';
+import 'design/theme.dart';
 import 'login.dart';
 import 'admin/dashboard.dart';
 import 'register.dart';
@@ -135,98 +136,7 @@ class MyApp extends StatelessWidget {
       ],
       supportedLocales: const [Locale('es', 'PE'), Locale('en', 'US')],
       locale: const Locale('es', 'PE'),
-      theme: ThemeData(
-        useMaterial3: true,
-        scaffoldBackgroundColor: inProjectBackground,
-        primaryColor: inProjectNavy,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: inProjectNavy,
-          primary: inProjectNavy,
-          secondary: inProjectCream,
-          surface: inProjectWhite,
-          brightness: Brightness.light,
-        ),
-        appBarTheme: const AppBarTheme(
-          backgroundColor: inProjectNavy,
-          foregroundColor: inProjectWhite,
-          elevation: 0,
-          centerTitle: false,
-          titleTextStyle: TextStyle(
-            color: inProjectWhite,
-            fontSize: 22,
-            fontWeight: FontWeight.w600,
-          ),
-          iconTheme: IconThemeData(color: inProjectWhite),
-        ),
-        textTheme: const TextTheme(
-          headlineLarge: TextStyle(
-            color: inProjectNavy,
-            fontWeight: FontWeight.w800,
-          ),
-          headlineMedium: TextStyle(
-            color: inProjectNavy,
-            fontWeight: FontWeight.w700,
-          ),
-          bodyLarge: TextStyle(color: inProjectText, height: 1.45),
-          bodyMedium: TextStyle(color: inProjectText, height: 1.4),
-        ),
-        inputDecorationTheme: InputDecorationTheme(
-          filled: true,
-          fillColor: inProjectWhite,
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 18,
-            vertical: 17,
-          ),
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(16),
-            borderSide: const BorderSide(color: Color(0xFFE1E6EF)),
-          ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(16),
-            borderSide: const BorderSide(color: Color(0xFFE1E6EF)),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(16),
-            borderSide: const BorderSide(color: inProjectNavy, width: 1.6),
-          ),
-          labelStyle: const TextStyle(color: inProjectMuted),
-          hintStyle: const TextStyle(color: Color(0xFF9AA4B2)),
-        ),
-        elevatedButtonTheme: ElevatedButtonThemeData(
-          style: ElevatedButton.styleFrom(
-            backgroundColor: inProjectNavy,
-            foregroundColor: inProjectWhite,
-            elevation: 0,
-            minimumSize: const Size(0, 56),
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-            ),
-            textStyle: const TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ),
-        outlinedButtonTheme: OutlinedButtonThemeData(
-          style: OutlinedButton.styleFrom(
-            foregroundColor: inProjectNavy,
-            minimumSize: const Size(0, 56),
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-            side: const BorderSide(color: inProjectNavy, width: 1.5),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-            ),
-            textStyle: const TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ),
-        progressIndicatorTheme: const ProgressIndicatorThemeData(
-          color: inProjectNavy,
-        ),
-      ),
+      theme: InProjectTheme.light,
       home: const AuthGate(),
     );
   }
@@ -512,6 +422,9 @@ class WelcomeScreen extends StatelessWidget {
     );
   }
 }
+// -----------------------------------------------------------------------------
+// COMPONENTE DE ACCIÓN DE BIENVENIDA
+// -----------------------------------------------------------------------------
 
 class _WelcomeActionCard extends StatelessWidget {
   final IconData icon;
