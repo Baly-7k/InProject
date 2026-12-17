@@ -427,19 +427,38 @@ class ProviderJobsTab extends StatefulWidget {
     super.key,
     required this.userData,
     this.store,
+    this.initialSegmentIndex = 0,
+    this.segmentSelectionKey = 0,
   });
 
   final Map<String, dynamic> userData;
   final ProviderJobsDemoStore? store;
+  final int initialSegmentIndex;
+  final int segmentSelectionKey;
 
   @override
   State<ProviderJobsTab> createState() => _ProviderJobsTabState();
 }
 
 class _ProviderJobsTabState extends State<ProviderJobsTab> {
-  int _segmentIndex = 0; // 0: Disponibles, 1: Postuladas
+  late int _segmentIndex; // 0: Disponibles, 1: Postuladas
   bool _onlyMyCategory = false;
   bool _includeDemoFallback = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _segmentIndex = widget.initialSegmentIndex.clamp(0, 1);
+  }
+
+  @override
+  void didUpdateWidget(covariant ProviderJobsTab oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.segmentSelectionKey != oldWidget.segmentSelectionKey ||
+        widget.initialSegmentIndex != oldWidget.initialSegmentIndex) {
+      _segmentIndex = widget.initialSegmentIndex.clamp(0, 1);
+    }
+  }
 
   final Map<String, ProviderJobApplication> _liveApplications =
       <String, ProviderJobApplication>{};

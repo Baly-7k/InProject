@@ -16,6 +16,8 @@ class ProviderModuleView extends StatelessWidget {
     required this.userRoles,
     required this.onNavigateTab,
     required this.onSwitchRole,
+    this.jobsInitialSegment = 0,
+    this.jobsSegmentKey = 0,
   });
 
   final int selectedIndex;
@@ -23,6 +25,8 @@ class ProviderModuleView extends StatelessWidget {
   final List<dynamic> userRoles;
   final ValueChanged<int> onNavigateTab;
   final ValueChanged<String> onSwitchRole;
+  final int jobsInitialSegment;
+  final int jobsSegmentKey;
 
   @override
   Widget build(BuildContext context) {
@@ -33,7 +37,11 @@ class ProviderModuleView extends StatelessWidget {
           onNavigateTab: onNavigateTab,
           onSwitchRole: onSwitchRole,
         ),
-      1 => ProviderJobsTab(userData: userData),
+      1 => ProviderJobsTab(
+          userData: userData,
+          initialSegmentIndex: jobsInitialSegment,
+          segmentSelectionKey: jobsSegmentKey,
+        ),
       2 => const ProviderWalletPendingTab(),
       _ => const ProviderHelpTab(),
     };

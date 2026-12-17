@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -9,6 +10,7 @@ import '../client/client_area.dart';
 import '../design/brand.dart';
 import '../profile.dart';
 import '../provider/dashboard.dart';
+import '../provider/provider_notifications.dart';
 
 class CustomDashboard extends StatefulWidget {
   final String initialRole;
@@ -29,7 +31,10 @@ class CustomDashboard extends StatefulWidget {
 class _CustomDashboardState extends State<CustomDashboard> {
   late String _currentRole;
   late List<String> _latestRoles;
+  late final ProviderNotificationCenter _notificationCenter;
   int _selectedIndex = 0;
+  int _jobsInitialSegment = 0;
+  int _jobsSegmentKey = 0;
 
   bool get _isAdmin => _currentRole == 'admin';
 
@@ -38,6 +43,38 @@ class _CustomDashboardState extends State<CustomDashboard> {
     super.initState();
     _currentRole = widget.initialRole;
     _latestRoles = _normalizedRoles(widget.userData);
+    _notificationCenter = ProviderNotificationCenter(
+      onOpenNotification: _handleOpenProviderNotification,
+    );
+    _syncNotificationListener();
+  }
+
+  @override
+  void dispose() {
+    _notificationCenter.dispose();
+    super.dispose();
+  }
+
+  void _syncNotificationListener() {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (_currentRole == 'proveedor' && uid != null) {
+      unawaited(_notificationCenter.startListening(uid));
+    } else {
+      unawaited(_notificationCenter.stopListening());
+    }
+  }
+
+  void _handleOpenProviderNotification(ProviderResponseNotification item) {
+    if (!mounted) return;
+    _notificationCenter.markAsRead(item.id);
+    setState(() {
+      if (_latestRoles.contains('proveedor')) {
+        _currentRole = 'proveedor';
+      }
+      _selectedIndex = 1;
+      _jobsInitialSegment = 1; // Abre directo la pestaña Postuladas
+      _jobsSegmentKey++;
+    });
   }
 
   // ---------------------------------------------------------------------------
@@ -79,7 +116,9 @@ class _CustomDashboardState extends State<CustomDashboard> {
     setState(() {
       _currentRole = newRole;
       _selectedIndex = 0;
+      _jobsInitialSegment = 0;
     });
+    _syncNotificationListener();
   }
 
   Future<void> _activateProviderRole() async {
@@ -286,6 +325,15 @@ class _CustomDashboardState extends State<CustomDashboard> {
               ],
             ),
             actions: [
+              if (_currentRole == 'proveedor')
+                ProviderNotificationsBellButton(
+                  center: _notificationCenter,
+                  onPressed: () => showProviderNotificationsSheet(
+                    context: context,
+                    center: _notificationCenter,
+                    onSelectNotification: _handleOpenProviderNotification,
+                  ),
+                ),
               PopupMenuButton<String>(
                 icon: const Icon(Icons.more_vert, color: Colors.white),
                 onSelected: (value) {
@@ -449,9 +497,39 @@ class _CustomDashboardState extends State<CustomDashboard> {
           ),
 
           // -----------------------------------------------------------------
-          // CONTENIDO
+          // CONTENIDO + BANNER FLOTANTE TIPO CHAT (PROVEEDOR)
           // -----------------------------------------------------------------
-          body: _buildBody(currentData, currentRoles, uid),
+          body: Stack(
+            children: [
+              _buildBody(currentData, currentRoles, uid),
+              if (_currentRole == 'proveedor')
+                Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  child: ListenableBuilder(
+                    listenable: _notificationCenter,
+                    builder: (context, _) {
+                      final banner = _notificationCenter.activeBanner;
+                      return AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 260),
+                        switchInCurve: Curves.easeOutCubic,
+                        switchOutCurve: Curves.easeIn,
+                        child: banner == null
+                            ? const SizedBox.shrink()
+                            : ProviderChatNotificationBanner(
+                                key: ValueKey<String>(banner.id),
+                                notification: banner,
+                                onTap: () =>
+                                    _handleOpenProviderNotification(banner),
+                                onDismiss: _notificationCenter.dismissBanner,
+                              ),
+                      );
+                    },
+                  ),
+                ),
+            ],
+          ),
 
           // -----------------------------------------------------------------
           // NAVEGACIÓN INFERIOR
@@ -463,6 +541,7 @@ class _CustomDashboardState extends State<CustomDashboard> {
             onTap: (index) {
               setState(() {
                 _selectedIndex = index;
+                if (index == 1) _jobsInitialSegment = 0;
               });
             },
             selectedItemColor: InProjectColors.navy,
@@ -538,10 +617,13 @@ class _CustomDashboardState extends State<CustomDashboard> {
         selectedIndex: _selectedIndex,
         userData: currentData,
         userRoles: currentRoles,
+        jobsInitialSegment: _jobsInitialSegment,
+        jobsSegmentKey: _jobsSegmentKey,
         onNavigateTab: (index) {
           if (!mounted) return;
           setState(() {
             _selectedIndex = index.clamp(0, 3);
+            if (_selectedIndex == 1) _jobsInitialSegment = 0;
           });
         },
         onSwitchRole: _changeRole,
