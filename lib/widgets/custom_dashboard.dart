@@ -147,6 +147,38 @@ class _CustomDashboardState extends State<CustomDashboard> {
     }
   }
 
+  Future<void> _activateClientRole() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+    try {
+      await FirebaseFirestore.instance.collection('users').doc(user.uid).set(
+        <String, dynamic>{
+          'roles': FieldValue.arrayUnion(<String>['cliente']),
+          'rol': 1,
+          'rolNombre': 'cliente',
+          'updatedAt': FieldValue.serverTimestamp(),
+        },
+        SetOptions(merge: true),
+      );
+      if (!mounted) return;
+      if (!_latestRoles.contains('cliente')) {
+        _latestRoles = <String>[..._latestRoles, 'cliente'];
+      }
+      _changeRole('cliente');
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          duration: Duration(seconds: 2),
+          content: Text('¡Modo Cliente activado!'),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('No se pudo activar Modo Cliente: $e')),
+      );
+    }
+  }
+
   // ---------------------------------------------------------------------------
   // NORMALIZAR ROLES
   // ---------------------------------------------------------------------------
@@ -343,6 +375,9 @@ class _CustomDashboardState extends State<CustomDashboard> {
                   if (value == 'activate_provider') {
                     _activateProviderRole();
                   }
+                  if (value == 'activate_client') {
+                    _activateClientRole();
+                  }
                   if (value.startsWith('rol_')) {
                     _changeRole(value.replaceFirst('rol_', ''));
                   }
@@ -350,6 +385,7 @@ class _CustomDashboardState extends State<CustomDashboard> {
                 itemBuilder: (context) {
                   final items = <PopupMenuEntry<String>>[];
                   final hasProviderRole = currentRoles.contains('proveedor');
+                  final hasClientRole = currentRoles.contains('cliente');
 
                   // Cambiar de modalidad.
                   if (!_isAdmin && !currentRoles.contains('admin')) {
@@ -373,6 +409,17 @@ class _CustomDashboardState extends State<CustomDashboard> {
                           value: 'activate_provider',
                           child: Text(
                             'Activar Modo Proveedor',
+                            style: TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                      );
+                    }
+                    if (!hasClientRole) {
+                      items.add(
+                        const PopupMenuItem(
+                          value: 'activate_client',
+                          child: Text(
+                            'Activar Modo Cliente',
                             style: TextStyle(fontWeight: FontWeight.w600),
                           ),
                         ),
