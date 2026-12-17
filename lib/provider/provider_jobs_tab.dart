@@ -575,15 +575,12 @@ class _ProviderJobsTabState extends State<ProviderJobsTab> {
     );
 
     if (submitted == true && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      final messenger = ScaffoldMessenger.of(context);
+      messenger.hideCurrentSnackBar();
+      messenger.showSnackBar(
         SnackBar(
+          duration: const Duration(seconds: 2),
           content: Text('Postulación enviada para "${job.title}".'),
-          action: SnackBarAction(
-            label: 'Ver enviadas',
-            onPressed: () {
-              if (mounted) setState(() => _segmentIndex = 1);
-            },
-          ),
         ),
       );
     }
@@ -1379,8 +1376,11 @@ class _ProviderJobDetailScreenState extends State<ProviderJobDetailScreen> {
     );
 
     if (submitted == true && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      final messenger = ScaffoldMessenger.of(context);
+      messenger.hideCurrentSnackBar();
+      messenger.showSnackBar(
         SnackBar(
+          duration: const Duration(seconds: 2),
           content: Text('Postulación enviada para "${widget.job.title}".'),
         ),
       );
