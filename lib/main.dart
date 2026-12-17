@@ -188,7 +188,12 @@ class AuthGate extends StatelessWidget {
               return authenticatedDestination(user: user, data: data);
             }
 
-            return RegisterScreen(existingUser: user);
+            // Si quedó una sesión de registro sin completar, la limpiamos para
+            // no atrapar al usuario al volver a abrir la aplicación.
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              FirebaseAuth.instance.signOut().catchError((Object _) {});
+            });
+            return const WelcomeScreen();
           },
         );
       },
