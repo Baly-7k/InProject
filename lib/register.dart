@@ -12,6 +12,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'main.dart';
 import 'models/dni_data.dart';
 import 'widgets/dni_capture_widget.dart';
 import 'widgets/face_auth_widget.dart';
@@ -1444,6 +1445,21 @@ class _RegisterScreenState extends State<RegisterScreen> with WidgetsBindingObse
     }
   }
 
+  Future<void> _exitToWelcome() async {
+    try {
+      await _auth.signOut();
+    } catch (_) {}
+    try {
+      await GoogleSignIn.instance.signOut();
+    } catch (_) {}
+    if (!mounted) return;
+    Navigator.pushAndRemoveUntil(
+      context,
+      MaterialPageRoute(builder: (_) => const WelcomeScreen()),
+      (route) => false,
+    );
+  }
+
   void _showMessage(String message) {
     if (!mounted) return;
 
@@ -1541,6 +1557,8 @@ class _RegisterScreenState extends State<RegisterScreen> with WidgetsBindingObse
               if (_currentPage == 0) {
                 if (Navigator.canPop(context)) {
                   Navigator.pop(context);
+                } else {
+                  _exitToWelcome();
                 }
               } else {
                 _pageController.previousPage(
@@ -1550,6 +1568,13 @@ class _RegisterScreenState extends State<RegisterScreen> with WidgetsBindingObse
               }
             },
           ),
+          actions: [
+            TextButton(
+              onPressed: _isSaving ? null : _exitToWelcome,
+              style: TextButton.styleFrom(foregroundColor: Colors.white),
+              child: const Text('Salir'),
+            ),
+          ],
         ),
         body: SafeArea(
           child: Column(

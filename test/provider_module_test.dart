@@ -4,6 +4,7 @@ import 'package:app/provider/provider_accreditation_screen.dart';
 import 'package:app/provider/provider_catalog.dart';
 import 'package:app/provider/provider_home_tab.dart';
 import 'package:app/provider/provider_jobs_tab.dart';
+import 'package:app/provider/provider_notifications.dart';
 import 'package:app/provider/provider_public_profile_screen.dart';
 import 'package:app/provider/provider_rates_screen.dart';
 import 'package:app/provider/provider_wallet_help_tabs.dart';
@@ -438,5 +439,91 @@ void main() {
     expect(snapshot['department'], 'Arequipa');
     expect(snapshot['province'], 'Arequipa');
     expect(snapshot['district'], 'Paucarpata');
+  });
+
+  testWidgets(
+      'ProviderNotificationCenter detects client decision and renders chat banner + bell badge',
+      (WidgetTester tester) async {
+    final center = ProviderNotificationCenter(enablePlatformPlugin: false);
+    addTearDown(center.dispose);
+
+    // Submitted aún no dispara notificación
+    expect(
+      center.processApplicationSnapshot(
+        projectId: 'proj_prueba_1',
+        projectTitle: 'PRUEBA CLIENTE',
+        status: 'submitted',
+        quotedAmountCents: 100000,
+      ),
+      isFalse,
+    );
+    expect(center.unreadCount, 0);
+
+    // Al cambiar a accepted sí dispara una sola vez
+    expect(
+      center.processApplicationSnapshot(
+        projectId: 'proj_prueba_1',
+        projectTitle: 'PRUEBA CLIENTE',
+        status: 'accepted',
+        quotedAmountCents: 100000,
+      ),
+      isTrue,
+    );
+    // Repetir el mismo snapshot no duplica alerta
+    expect(
+      center.processApplicationSnapshot(
+        projectId: 'proj_prueba_1',
+        projectTitle: 'PRUEBA CLIENTE',
+        status: 'accepted',
+        quotedAmountCents: 100000,
+      ),
+      isFalse,
+    );
+    expect(center.unreadCount, 1);
+    expect(center.activeBanner, isNotNull);
+
+    var tappedNotification = false;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: InProjectTheme.light,
+        home: Scaffold(
+          appBar: AppBar(
+            actions: <Widget>[
+              ProviderNotificationsBellButton(
+                center: center,
+                onPressed: () {},
+              ),
+            ],
+          ),
+          body: Stack(
+            children: <Widget>[
+              const SizedBox.expand(),
+              if (center.activeBanner != null)
+                ProviderChatNotificationBanner(
+                  notification: center.activeBanner!,
+                  onTap: () {
+                    center.markAsRead(center.activeBanner!.id);
+                    tappedNotification = true;
+                  },
+                  onDismiss: center.dismissBanner,
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('1'), findsOneWidget);
+    expect(
+      find.text('¡Postulación aceptada! · PRUEBA CLIENTE'),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('¡Postulación aceptada! · PRUEBA CLIENTE'));
+    await tester.pump();
+    expect(tappedNotification, isTrue);
+    expect(center.unreadCount, 0);
+    expect(center.activeBanner, isNull);
   });
 }

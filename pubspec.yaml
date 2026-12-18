@@ -50,6 +50,7 @@ dependencies:
   google_mlkit_text_recognition: ^1.0.3
   country_picker: ^2.0.28
   cloud_functions: ^7.1.0
+  flutter_local_notifications: ^23.2.0
 
 dev_dependencies:
   flutter_test:
