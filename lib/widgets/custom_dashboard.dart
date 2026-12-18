@@ -6,6 +6,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 
 import '../main.dart';
 import '../client/client_area.dart';
+import '../client/client_theme.dart';
 import '../design/brand.dart';
 import '../profile.dart';
 import '../provider/dashboard.dart';
@@ -438,7 +439,31 @@ class _CustomDashboardState extends State<CustomDashboard> {
                       Navigator.push(
                         context,
                         MaterialPageRoute(
-                          builder: (_) => const ProfileScreen(),
+                          builder: (context) {
+                            if (_currentRole != 'cliente') return const ProfileScreen();
+                            final theme = Theme.of(context);
+                            return Theme(
+                              data: theme.copyWith(
+                                scaffoldBackgroundColor: clientPaper,
+                                colorScheme: theme.colorScheme.copyWith(
+                                  primary: clientInk,
+                                  secondary: clientAmber,
+                                ),
+                                textTheme: theme.textTheme.apply(fontFamily: 'Manrope'),
+                                appBarTheme: theme.appBarTheme.copyWith(
+                                  backgroundColor: Colors.white,
+                                  foregroundColor: clientInk,
+                                  titleTextStyle: const TextStyle(
+                                    color: clientInk,
+                                    fontFamily: 'Manrope',
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                              child: const ProfileScreen(clientLayout: true),
+                            );
+                          },
                         ),
                       );
                     });
@@ -482,7 +507,7 @@ class _CustomDashboardState extends State<CustomDashboard> {
                       label: 'Proyectos',
                     ),
                   ]
-                : const [
+                : [
                     BottomNavigationBarItem(
                       icon: Icon(Icons.home_outlined),
                       activeIcon: Icon(Icons.home),
@@ -491,7 +516,7 @@ class _CustomDashboardState extends State<CustomDashboard> {
                     BottomNavigationBarItem(
                       icon: Icon(Icons.work_outline),
                       activeIcon: Icon(Icons.work),
-                      label: 'Trabajos',
+                      label: displayedRole == 'proveedor' ? 'Trabajos' : 'Proyectos',
                     ),
                     BottomNavigationBarItem(
                       icon: Icon(Icons.account_balance_wallet_outlined),

@@ -10,13 +10,20 @@ import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class ProfileScreen extends StatefulWidget {
-  const ProfileScreen({super.key});
+  const ProfileScreen({super.key, this.clientLayout = false});
+
+  final bool clientLayout;
 
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
+  final _personalSection = GlobalKey();
+  final _documentsSection = GlobalKey();
+  final _securitySection = GlobalKey();
+  final _companySection = GlobalKey();
+
   final FirebaseAuth _auth = FirebaseAuth.instance;
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   final FirebaseStorage _storage = FirebaseStorage.instance;
@@ -1002,9 +1009,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           .toList(),
                     ),
                   const Divider(height: 25),
-                  const Text(
+                  Text(
                     'Datos de empresa',
-                    style: TextStyle(
+                    key: _companySection,
+                    style: const TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.bold,
                     ),
@@ -1147,6 +1155,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
+  Widget _sectionLink(String label, GlobalKey target) => OutlinedButton(
+    onPressed: () {
+      final section = target.currentContext;
+      if (section != null) {
+        Scrollable.ensureVisible(section, duration: const Duration(milliseconds: 260));
+      }
+    },
+    child: Text(label),
+  );
+
   @override
   Widget build(BuildContext context) {
     if (_isLoading) {
@@ -1176,6 +1194,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            if (widget.clientLayout) ...[
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  _sectionLink('Personal', _personalSection),
+                  _sectionLink('Documentos', _documentsSection),
+                  if (_esProveedor) _sectionLink('Empresa', _companySection),
+                  _sectionLink('Contraseña', _securitySection),
+                ],
+              ),
+              const SizedBox(height: 20),
+            ],
             Center(
               child: GestureDetector(
                 onTap: () => _showImageSourceOptions('perfil'),
@@ -1191,9 +1222,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
             const SizedBox(height: 25),
 
-            const Text(
+            Text(
               'Información personal',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              key: _personalSection,
+              style: Theme.of(context).textTheme.titleLarge,
             ),
             const SizedBox(height: 12),
             _textField(_nombreController, 'Nombre'),
@@ -1296,15 +1328,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ],
 
             const SizedBox(height: 25),
-            _buildIdentificationSection(),
+            KeyedSubtree(key: _documentsSection, child: _buildIdentificationSection()),
 
             const SizedBox(height: 25),
             _buildRoleSection(),
 
             const SizedBox(height: 25),
-            const Text(
+            Text(
               'Cambiar contraseña',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              key: _securitySection,
+              style: Theme.of(context).textTheme.titleLarge,
             ),
             const SizedBox(height: 10),
             TextField(
