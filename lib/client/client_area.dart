@@ -1,3 +1,6 @@
+import 'client_home.dart';
+import 'client_theme.dart';
+
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 
@@ -77,7 +80,11 @@ class _ClientAreaState extends State<ClientArea> {
 
   @override
   Widget build(BuildContext context) {
-    if (widget.index != 1) {
+    return Theme(data: clientTheme, child: _section());
+  }
+
+  Widget _section() {
+    if (widget.index != 1 && (widget.index != 0 || widget.showDemo)) {
       return DashboardSection(
         index: widget.index,
         userName: widget.userName,
@@ -108,6 +115,14 @@ class _ClientAreaState extends State<ClientArea> {
       );
     }
     if (_store == null) return const Center(child: CircularProgressIndicator());
+    if (widget.index == 0) {
+      return ClientHome(
+        store: _store!,
+        projects: _projects,
+        userName: widget.userName,
+        onNavigate: widget.onNavigate,
+      );
+    }
     return ProjectDraftList(
       key: ValueKey(widget.accountId),
       store: _store!,

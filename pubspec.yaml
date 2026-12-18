@@ -76,6 +76,7 @@ flutter:
     - assets/design/obra.jpg
     - assets/design/sala.jpg
     - assets/design/planos.jpg
+    - assets/design/rubros.png
     - assets/design/OFL.txt
   fonts:
     - family: Manrope

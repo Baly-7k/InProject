@@ -1,14 +1,15 @@
+import 'client_theme.dart';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
-import '../panel/dashboard_views.dart';
 import 'client_projects.dart';
 import 'project_draft_store.dart';
 import 'project_request_form.dart';
 import 'project_applications_page.dart';
 import 'demo_applications.dart';
 
-class ProjectDraftList extends StatelessWidget {
+class ProjectDraftList extends StatefulWidget {
   const ProjectDraftList({
     super.key,
     required this.store,
@@ -18,6 +19,53 @@ class ProjectDraftList extends StatelessWidget {
   final ProjectDraftStore store;
   final ClientProjects? projects;
   final bool showDemo;
+
+  @override
+  State<ProjectDraftList> createState() => _ProjectDraftListState();
+}
+
+enum _Section {
+  all('Todos'),
+  drafts('Borradores'),
+  pending('En revisión'),
+  published('Publicados'),
+  history('Historial');
+
+  const _Section(this.label);
+  final String label;
+}
+
+_Section _sectionFor(Object? status) => switch (status) {
+  'published' => _Section.published,
+  'pending_review' || 'approved' => _Section.pending,
+  _ => _Section.history,
+};
+
+class _ProjectDraftListState extends State<ProjectDraftList> {
+  _Section selected = _Section.all;
+  ProjectDraftStore get store => widget.store;
+  ClientProjects? get projects => widget.projects;
+  bool get showDemo => widget.showDemo;
+  Future<void> _createProject() async {
+    ProjectDraft? saved;
+    await Navigator.of(context).push(
+      clientRoute<void>(
+        builder: (_) => ProjectDraftForm(
+          store: store,
+          pinActions: true,
+          onSaved: (draft) => saved = draft,
+        ),
+      ),
+    );
+    if (!mounted || saved == null || projects == null) return;
+    setState(() => selected = _Section.all);
+    Navigator.of(context).push(
+      clientRoute<void>(
+        builder: (_) =>
+            ProjectDraftDetail(store: store, id: saved!.id, projects: projects),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) => projects == null
@@ -42,8 +90,19 @@ class ProjectDraftList extends StatelessWidget {
       final drafts = store.drafts
           .where((draft) => !publishedIds.contains(projects?.projectId(draft)))
           .toList();
-      return ColoredBox(
-        color: panelBackground,
+      final showDrafts =
+          projects == null ||
+          selected == _Section.all ||
+          selected == _Section.drafts;
+      final visible = published
+          .where(
+            (doc) =>
+                selected == _Section.all ||
+                _sectionFor(doc.data()['status']) == selected,
+          )
+          .toList();
+      return Material(
+        color: clientPaper,
         child: ListView(
           padding: const EdgeInsets.all(20),
           children: [
@@ -52,44 +111,66 @@ class ProjectDraftList extends StatelessWidget {
               style: TextStyle(
                 fontSize: 26,
                 fontWeight: FontWeight.bold,
-                color: panelNavy,
+                color: clientInk,
               ),
             ),
-            const SizedBox(height: 8),
-            const Text(
-              'Prepara los datos del servicio que necesitas contratar.',
-            ),
             const SizedBox(height: 16),
-            const _LocalNotice(),
-            const SizedBox(height: 16),
+            if (projects == null) ...[
+              const _LocalNotice(),
+              const SizedBox(height: 16),
+            ],
             FilledButton.icon(
-              style: FilledButton.styleFrom(
-                backgroundColor: panelNavy,
-                minimumSize: const Size.fromHeight(50),
-              ),
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => ProjectDraftForm(store: store),
-                ),
-              ),
+              onPressed: _createProject,
               icon: const Icon(Icons.add),
               label: const Text('Crear proyecto'),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 12),
             if (projects != null) ...[
-              Text(
-                'Solicitudes enviadas',
-                style: Theme.of(context).textTheme.titleLarge,
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  for (final section in _Section.values)
+                    ChoiceChip(
+                      showCheckmark: false,
+                      selectedColor: const Color(0xFFFFE6C3),
+                      selected: selected == section,
+                      label: Text(section.label),
+                      onSelected: (_) => setState(() => selected = section),
+                    ),
+                ],
               ),
-              if (loading) const LinearProgressIndicator(),
-              if (remoteError)
-                const Text('No se pudieron cargar tus solicitudes enviadas.'),
-              if (!loading && !remoteError && published.isEmpty)
-                const Text('Aún no hay solicitudes enviadas.'),
-              for (final project in published)
-                _PublishedProjectTile(project: project),
-              const SizedBox(height: 24),
-              Text('Borradores', style: Theme.of(context).textTheme.titleLarge),
+              const SizedBox(height: 16),
+              if (selected != _Section.drafts) ...[
+                if (loading) const LinearProgressIndicator(),
+                if (remoteError)
+                  const Text('No se pudieron cargar tus solicitudes enviadas.'),
+                if (!loading && !remoteError && visible.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    child: Text(switch (selected) {
+                      _Section.published => 'Aún no hay proyectos publicados.',
+                      _Section.pending => 'No hay solicitudes en revisión.',
+                      _Section.history =>
+                        'Aún no hay proyectos en el historial.',
+                      _ => 'Aún no hay solicitudes enviadas.',
+                    }),
+                  ),
+                for (final project in visible)
+                  _PublishedProjectTile(
+                    key: ValueKey(project.id),
+                    project: project,
+                  ),
+              ],
+              if (showDrafts &&
+                  (drafts.isNotEmpty || selected == _Section.drafts)) ...[
+                const SizedBox(height: 16),
+                Text(
+                  'Borradores en este dispositivo',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 10),
+              ],
             ],
             if (showDemo) ...[
               Card(
@@ -104,7 +185,7 @@ class ProjectDraftList extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.bold,
-                          color: panelNavy,
+                          color: clientInk,
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -123,7 +204,9 @@ class ProjectDraftList extends StatelessWidget {
               ),
               const SizedBox(height: 20),
             ],
-            if (drafts.isEmpty) ...[
+            if (showDrafts &&
+                drafts.isEmpty &&
+                (projects == null || selected == _Section.drafts)) ...[
               const SizedBox(height: 32),
               const Icon(
                 Icons.assignment_outlined,
@@ -137,7 +220,7 @@ class ProjectDraftList extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 19,
                   fontWeight: FontWeight.w600,
-                  color: panelNavy,
+                  color: clientInk,
                 ),
               ),
               const SizedBox(height: 8),
@@ -146,36 +229,37 @@ class ProjectDraftList extends StatelessWidget {
                 textAlign: TextAlign.center,
               ),
             ],
-            for (final draft in drafts)
-              Card(
-                margin: const EdgeInsets.only(bottom: 12),
-                color: Colors.white,
-                child: ListTile(
-                  contentPadding: const EdgeInsets.all(16),
-                  isThreeLine: true,
-                  leading: const Icon(
-                    Icons.description_outlined,
-                    color: panelNavy,
-                  ),
-                  title: Text(
-                    draft.title,
-                    style: const TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                  subtitle: Text(
-                    '${draft.category}\n${draft.location}\n${draft.statusLabel}',
-                  ),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => ProjectDraftDetail(
-                        store: store,
-                        id: draft.id,
-                        projects: projects,
+            if (showDrafts)
+              for (final draft in drafts)
+                Card(
+                  margin: const EdgeInsets.only(bottom: 12),
+                  color: Colors.white,
+                  child: ListTile(
+                    contentPadding: const EdgeInsets.all(16),
+                    isThreeLine: true,
+                    leading: const Icon(
+                      Icons.description_outlined,
+                      color: clientInk,
+                    ),
+                    title: Text(
+                      draft.title,
+                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                    subtitle: Text(
+                      '${draft.category}\n${draft.location}\n${draft.statusLabel}',
+                    ),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => Navigator.of(context).push(
+                      clientRoute<void>(
+                        builder: (_) => ProjectDraftDetail(
+                          store: store,
+                          id: draft.id,
+                          projects: projects,
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
           ],
         ),
       );
@@ -195,7 +279,7 @@ class _LocalNotice extends StatelessWidget {
     ),
     child: const Text(
       'Guardado solo en este dispositivo. Aún no se publica ni se envía a profesionales.',
-      style: TextStyle(color: panelNavy, height: 1.4),
+      style: TextStyle(color: clientInk, height: 1.4),
     ),
   );
 }
@@ -289,10 +373,10 @@ class _ProjectDraftDetailState extends State<ProjectDraftDetail> {
       return PopScope(
         canPop: !_publishing,
         child: Scaffold(
-          backgroundColor: panelBackground,
+          backgroundColor: clientPaper,
           appBar: AppBar(
             title: const Text('Detalle del proyecto'),
-            backgroundColor: panelNavy,
+            backgroundColor: clientInk,
             foregroundColor: Colors.white,
           ),
           body: draft == null
@@ -315,7 +399,7 @@ class _ProjectDraftDetailState extends State<ProjectDraftDetail> {
                       style: const TextStyle(
                         fontSize: 26,
                         fontWeight: FontWeight.bold,
-                        color: panelNavy,
+                        color: clientInk,
                       ),
                     ),
                     const SizedBox(height: 20),
@@ -343,11 +427,11 @@ class _ProjectDraftDetailState extends State<ProjectDraftDetail> {
                     ] else if (!draft.isReady) ...[
                       FilledButton.icon(
                         style: FilledButton.styleFrom(
-                          backgroundColor: panelNavy,
+                          backgroundColor: clientInk,
                           minimumSize: const Size.fromHeight(50),
                         ),
                         onPressed: () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(
+                          clientRoute<void>(
                             builder: (_) =>
                                 ProjectReviewScreen(store: store, draft: draft),
                           ),
@@ -386,7 +470,7 @@ class _ProjectDraftDetailState extends State<ProjectDraftDetail> {
                         ),
                         child: const Text(
                           'Datos revisados. El envío a moderación se realiza desde la app conectada a Firebase.',
-                          style: TextStyle(color: panelNavy, height: 1.5),
+                          style: TextStyle(color: clientInk, height: 1.5),
                         ),
                       ),
                       const SizedBox(height: 12),
@@ -395,8 +479,9 @@ class _ProjectDraftDetailState extends State<ProjectDraftDetail> {
                       onPressed: _publishing
                           ? null
                           : () => Navigator.of(context).push(
-                              MaterialPageRoute<void>(
+                              clientRoute<void>(
                                 builder: (_) => ProjectDraftForm(
+                                  pinActions: true,
                                   store: store,
                                   draft: draft,
                                 ),
@@ -414,7 +499,7 @@ class _ProjectDraftDetailState extends State<ProjectDraftDetail> {
 }
 
 class _PublishedProjectTile extends StatelessWidget {
-  const _PublishedProjectTile({required this.project});
+  const _PublishedProjectTile({super.key, required this.project});
 
   final QueryDocumentSnapshot<Map<String, dynamic>> project;
 
@@ -423,42 +508,96 @@ class _PublishedProjectTile extends StatelessWidget {
     final data = project.data();
     final status = switch (data['status']) {
       'closed' => 'Cerrado',
+      'approved' => 'Aprobado · falta publicar',
+      'completed' => 'Finalizado',
+      'expired' => 'Vencido',
+      'cancelled' => 'Cancelado',
       'pending_review' => 'Pendiente de revisión',
       'rejected' => 'Observado',
       'published' => 'Publicado',
       _ => 'En seguimiento',
     };
     final budget = data['budgetCents'] as num?;
+    final active = data['status'] == 'published';
+    final accent = active
+        ? const Color(0xFF12664C)
+        : data['status'] == 'rejected'
+        ? const Color(0xFF992F30)
+        : const Color(0xFF78501A);
     return Card(
-      child: ExpansionTile(
-        title: Text(data['title'] as String),
-        subtitle: Text('${data['category']} · $status'),
-        childrenPadding: const EdgeInsets.symmetric(horizontal: 16),
+      margin: const EdgeInsets.only(bottom: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (data['status'] == 'published')
-            TextButton(
+          ExpansionTile(
+            leading: const CircleAvatar(
+              backgroundColor: Color(0xFFEAF0F8),
+              foregroundColor: clientInk,
+              child: Icon(Icons.work_outline),
+            ),
+            title: Text(
+              data['title'] as String,
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            subtitle: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(data['category'] as String),
+                const SizedBox(height: 6),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 9,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: active
+                        ? const Color(0xFFE5F4ED)
+                        : data['status'] == 'rejected'
+                        ? const Color(0xFFFCEBEC)
+                        : const Color(0xFFFFEBCF),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    status,
+                    style: TextStyle(
+                      color: accent,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            childrenPadding: const EdgeInsets.symmetric(horizontal: 16),
+            children: [
+              _DetailField(
+                label: 'Zona pública',
+                value: data['publicLocation'] as String,
+              ),
+              _DetailField(
+                label: 'Descripción',
+                value: data['description'] as String,
+              ),
+              _DetailField(
+                label: 'Presupuesto referencial',
+                value: budget == null
+                    ? 'Por definir'
+                    : 'S/ ${(budget / 100).toStringAsFixed(2)}',
+              ),
+            ],
+          ),
+          if (active) ...[
+            const Divider(height: 1),
+            TextButton.icon(
               onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
+                clientRoute<void>(
                   builder: (_) =>
                       ProjectApplicationsPage(project: project.reference),
                 ),
               ),
-              child: const Text('Ver postulaciones'),
+              icon: const Icon(Icons.people_outline),
+              label: const Text('Ver postulaciones'),
             ),
-          _DetailField(
-            label: 'Zona pública',
-            value: data['publicLocation'] as String,
-          ),
-          _DetailField(
-            label: 'Descripción',
-            value: data['description'] as String,
-          ),
-          _DetailField(
-            label: 'Presupuesto referencial',
-            value: budget == null
-                ? 'Por definir'
-                : 'S/ ${(budget / 100).toStringAsFixed(2)}',
-          ),
+          ],
         ],
       ),
     );
@@ -514,10 +653,10 @@ class _ProjectReviewScreenState extends State<ProjectReviewScreen> {
     return PopScope(
       canPop: !_saving,
       child: Scaffold(
-        backgroundColor: panelBackground,
+        backgroundColor: clientPaper,
         appBar: AppBar(
           title: const Text('Revisar proyecto'),
-          backgroundColor: panelNavy,
+          backgroundColor: clientInk,
           foregroundColor: Colors.white,
         ),
         body: ListView(
@@ -528,7 +667,7 @@ class _ProjectReviewScreenState extends State<ProjectReviewScreen> {
               style: TextStyle(
                 fontSize: 25,
                 fontWeight: FontWeight.bold,
-                color: panelNavy,
+                color: clientInk,
               ),
             ),
             const SizedBox(height: 10),
@@ -574,7 +713,7 @@ class _ProjectReviewScreenState extends State<ProjectReviewScreen> {
             const SizedBox(height: 12),
             FilledButton.icon(
               style: FilledButton.styleFrom(
-                backgroundColor: panelNavy,
+                backgroundColor: clientInk,
                 minimumSize: const Size.fromHeight(52),
               ),
               onPressed: _accepted && !_saving ? _confirm : null,
@@ -642,7 +781,7 @@ class _DetailField extends StatelessWidget {
         const SizedBox(height: 6),
         Text(
           value,
-          style: const TextStyle(fontSize: 16, color: panelNavy, height: 1.5),
+          style: const TextStyle(fontSize: 16, color: clientInk, height: 1.5),
         ),
       ],
     ),
